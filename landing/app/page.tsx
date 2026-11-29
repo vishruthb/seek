@@ -4,7 +4,9 @@ import Hero from "@/components/Hero";
 import Install from "@/components/Install";
 import Keybindings from "@/components/Keybindings";
 import Nav from "@/components/Nav";
+import Pipe from "@/components/Pipe";
 import Providers from "@/components/Providers";
+import Scrollback from "@/components/Scrollback";
 
 export default function Page() {
   return (
@@ -12,8 +14,10 @@ export default function Page() {
       <Nav />
       <main>
         <Hero />
-        <Features />
+        <Scrollback />
+        <Pipe />
         <Providers />
+        <Features />
         <Keybindings />
         <Install />
       </main>

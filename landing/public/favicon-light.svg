@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="10" fill="#faf7ff" />
-  <rect x="4" y="4" width="56" height="56" rx="8" fill="none" stroke="#d4c8f6" stroke-width="2" />
+  <rect width="64" height="64" rx="10" fill="#f3ecdd" />
+  <rect x="4" y="4" width="56" height="56" rx="8" fill="none" stroke="#d9cfba" stroke-width="2" />
   <text
     x="50%"
     y="50%"
@@ -9,7 +9,7 @@
     font-family="'JetBrains Mono', monospace"
     font-size="34"
     font-weight="700"
-    fill="#826AED"
+    fill="#b8452a"
   >
     S
   </text>

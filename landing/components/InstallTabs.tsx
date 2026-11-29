@@ -47,10 +47,10 @@ export default function InstallTabs({ tabs, label }: InstallTabsProps) {
               tabIndex={selected ? 0 : -1}
               onClick={() => setActiveIndex(index)}
               onKeyDown={handleKeyDown}
-              className={`inline-flex min-h-11 items-center rounded-control px-2.5 text-body-sm-strong transition-colors duration-150 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ink md:min-h-7 ${
+              className={`focus-ring inline-flex min-h-11 items-center rounded-control border px-2.5 text-body-sm-strong transition-colors duration-150 md:min-h-7 ${
                 selected
-                  ? "bg-canvas-soft text-ink"
-                  : "bg-canvas text-body hover:text-ink"
+                  ? "border-hairline bg-canvas-soft text-ink"
+                  : "border-transparent text-body hover:text-ink"
               }`}
             >
               {tab.label}

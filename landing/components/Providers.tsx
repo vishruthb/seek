@@ -1,23 +1,43 @@
 import InlineText from "@/components/ui/InlineText";
-import Section from "@/components/ui/Section";
-import { providers, providersSection } from "@/content/site";
+import { layoutLines, Rows } from "@/components/ui/term";
+import Window from "@/components/ui/Window";
+import { providers, providerSection } from "@/content/site";
 
+const COLS = 80;
+const ROWS = 11;
+
+// Split, reversed: the picker window left, text right on wide screens.
 export default function Providers() {
+  const picker = providerSection.window;
   return (
-    <Section id="providers" heading={providersSection.heading}>
-      <p className="mt-4 max-w-2xl text-body-lg text-body">
-        <InlineText text={providersSection.note} />
-      </p>
-      <ul className="m-0 mt-12 grid list-none grid-cols-2 gap-4 p-0 lg:grid-cols-5">
-        {providers.map((name) => (
-          <li
-            key={name}
-            className="rounded-card border border-hairline bg-canvas-soft px-6 py-4 text-body-md text-ink"
+    <section aria-labelledby="providers-heading" className="px-4 py-24 sm:px-6">
+      <div className="mx-auto grid max-w-page grid-cols-[minmax(0,1fr)] items-center gap-10 xl:grid-cols-[auto_minmax(0,1fr)] xl:gap-16">
+        <div className="max-w-lg xl:order-last">
+          <h2 id="providers-heading" className="text-display-md text-balance text-ink">
+            {providerSection.heading}
+          </h2>
+          <p className="mt-4 text-body-lg text-body">
+            <InlineText text={providerSection.text} />
+          </p>
+          <ul
+            aria-label={providerSection.listLabel}
+            className="m-0 mt-6 flex list-none flex-wrap gap-x-5 gap-y-2 p-0 font-mono text-code-md text-ink"
           >
-            {name}
-          </li>
-        ))}
-      </ul>
-    </Section>
+            {providers.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="-mr-4 min-w-0 overflow-clip sm:-mr-6 xl:mr-0">
+          <Window title={picker.title} label={picker.label} cols={COLS}>
+            <Rows
+              rows={layoutLines(picker.lines, COLS)}
+              footer={layoutLines(picker.footer ?? [], COLS)}
+              height={ROWS}
+            />
+          </Window>
+        </div>
+      </div>
+    </section>
   );
 }

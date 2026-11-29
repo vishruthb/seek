@@ -11,9 +11,10 @@ const inter = Inter({
   variable: "--font-inter",
 });
 
+// 500 is the bold used for headings and the brand inside terminal windows.
 const dmMono = DM_Mono({
   subsets: ["latin"],
-  weight: "400",
+  weight: ["400", "500"],
   variable: "--font-dm-mono",
 });
 

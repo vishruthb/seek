@@ -1,18 +1,28 @@
 @import "tailwindcss";
 
+/* Palette "hanga", shared with the terminal app. Dark is the default;
+   the light values are below. */
 @theme {
   --color-*: initial;
-  --color-canvas: #2b2622;
-  --color-canvas-soft: #383330;
-  --color-hairline: #3f3a36;
-  --color-ink: #f7f5f0;
-  --color-on-primary: #2b2622;
-  --color-body: #c9c0ad;
-  --color-body-strong: #dad2c1;
-  --color-mute: #aea69c;
-  --color-term-command: #a9b98f;
-  --color-term-string: #d4b483;
-  --color-term-cite: #9fb4c7;
+  --color-canvas: #1e1c19;
+  --color-canvas-soft: #26231f;
+  --color-hairline: #38332c;
+  --color-ink: #ece3cf;
+  --color-body: #bdb3a0;
+  --color-shu: #e66a4a;
+  /* 85% shu, 15% ink: moves toward ink so the canvas-colored label keeps
+     its contrast (6.0:1 dark, 5.5:1 light). */
+  --color-shu-hover: #e77c5e;
+  --color-inline-code: #dcae62;
+
+  /* Terminal windows stay dark in both schemes. */
+  --color-term-bg: #151311;
+  --color-term-line: #38332c;
+  --color-term-text: #ece3cf;
+  --color-term-mute: #8f877a;
+  --color-term-faint: #4a443b;
+  --color-term-shu: #e66a4a;
+  --color-term-kihada: #dcae62;
 
   --font-*: initial;
   --font-sans: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -35,10 +45,6 @@
   --text-display-md--line-height: 40px;
   --text-display-md--letter-spacing: -0.8px;
   --text-display-md--font-weight: 500;
-  --text-display-sm: 24px;
-  --text-display-sm--line-height: 32px;
-  --text-display-sm--letter-spacing: -0.4px;
-  --text-display-sm--font-weight: 500;
   --text-body-lg: 18px;
   --text-body-lg--line-height: 28px;
   --text-body-md: 16px;
@@ -50,8 +56,8 @@
   --text-body-sm-strong--font-weight: 500;
   --text-caption: 12px;
   --text-caption--line-height: 16px;
-  --text-code: 13px;
-  --text-code--line-height: 18px;
+  --text-term: 13px;
+  --text-term--line-height: 20px;
   --text-code-md: 14px;
   --text-code-md--line-height: 20px;
   --text-button: 14px;
@@ -61,8 +67,11 @@
   --radius-*: initial;
   --radius-control: 3px;
   --radius-card: 4px;
+  --radius-window: 6px;
 
+  /* Only for terminal windows that float over artwork. */
   --shadow-*: initial;
+  --shadow-window: 0 24px 48px -16px rgb(0 0 0 / 0.55);
   --inset-shadow-*: initial;
   --drop-shadow-*: initial;
   --text-shadow-*: initial;
@@ -72,22 +81,6 @@
   --container-page: 1200px;
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    --color-canvas: #f7f5f0;
-    --color-canvas-soft: #efebe3;
-    --color-hairline: #e2ddd3;
-    --color-ink: #2b2622;
-    --color-on-primary: #f7f5f0;
-    --color-body: #5c554d;
-    --color-body-strong: #46403a;
-    --color-mute: #7a7268;
-    --color-term-command: #55663e;
-    --color-term-string: #7d5c2a;
-    --color-term-cite: #44617a;
-  }
-}
-
 :root {
   color-scheme: dark;
 }
@@ -95,6 +88,22 @@
 @media (prefers-color-scheme: light) {
   :root {
     color-scheme: light;
+    --color-canvas: #f3ecdd;
+    --color-canvas-soft: #eae1ce;
+    --color-hairline: #d9cfba;
+    --color-ink: #231f1a;
+    --color-body: #4f483e;
+    --color-shu: #b8452a;
+    --color-shu-hover: #a23f28;
+    /* Light ochre is below 4.5:1 on canvas, so inline code uses ai blue. */
+    --color-inline-code: #2c5a8f;
+  }
+}
+
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-shu);
+    outline-offset: 2px;
   }
 }
 
@@ -109,10 +118,24 @@ body {
   color: var(--color-canvas);
 }
 
+/* Hero session: parts the animation has not reached yet. With reduced
+   motion (or without JavaScript, see LiveSession) the final state shows. */
+.live-pending {
+  visibility: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition: none !important;
+  }
+
+  .live-pending {
+    visibility: visible;
+  }
+
+  .live-transient {
+    display: none;
   }
 }

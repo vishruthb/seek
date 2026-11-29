@@ -6,10 +6,7 @@ export default function InlineText({ text }: { text: string }) {
     <>
       {parts.map((part, index) =>
         index % 2 === 1 ? (
-          <code
-            key={index}
-            className="whitespace-nowrap font-mono text-code-md text-body-strong"
-          >
+          <code key={index} className="whitespace-nowrap font-mono text-code-md text-inline-code">
             {part}
           </code>
         ) : (

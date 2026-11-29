@@ -59,6 +59,11 @@ func (m *model) toggleFullscreen() tea.Cmd {
 			m.input.Blur()
 		}
 		m.refreshReader(true)
+		if !m.busy() {
+			m.reader.offset = m.lastTurnLine
+			m.reader.clamp()
+			m.autoScroll = m.reader.AtBottom()
+		}
 		return tea.EnterAltScreen
 	}
 	m.focus = focusInput

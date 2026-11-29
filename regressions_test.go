@@ -187,3 +187,28 @@ func TestCounterexampleSplitCommandLineEmptyQuotedArg(t *testing.T) {
 		t.Errorf("splitCommandLine(`prog \"\"`) = %q, %v; want %q", got, err, want)
 	}
 }
+
+// --last-error runs the command stored in a temp file, so a file someone
+// else could have written must be refused.
+func TestLastErrorRefusesUntrustedCommandFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "cmd.txt")
+	if err := os.WriteFile(path, []byte("echo hi"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkPrivateFile(path); err != nil {
+		t.Fatalf("own private file refused: %v", err)
+	}
+	if err := os.Chmod(path, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkPrivateFile(path); err == nil {
+		t.Fatalf("world-writable file accepted")
+	}
+	link := filepath.Join(dir, "link.txt")
+	if err := os.Symlink(path, link); err == nil {
+		if err := checkPrivateFile(link); err == nil {
+			t.Fatalf("symlink accepted")
+		}
+	}
+}

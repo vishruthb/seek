@@ -235,6 +235,7 @@ func (m *model) refreshReader(forceBottom bool) {
 			if idx > 0 {
 				lines = append(lines, "", m.styles.Rule(min(width, 24)), "")
 			}
+			m.lastTurnLine = len(lines)
 			lines = append(lines, m.questionLines(turn, width)...)
 			blocks, _ := m.answerBlocks(idx)
 			if rendered := m.readerCache.renderBlocks(m.renderKey(width), blocks, m.renderBlockFunc(width)); rendered != "" {

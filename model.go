@@ -169,6 +169,8 @@ type model struct {
 	autoScroll  bool
 	newContent  bool
 	overlay     string
+	// lastTurnLine is where the last turn starts in the reader.
+	lastTurnLine int
 
 	findQuery   string
 	findMatches []int

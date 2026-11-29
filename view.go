@@ -63,6 +63,9 @@ func (m *model) inlineView() string {
 	if len(body) > 0 {
 		body = append(body, "")
 	}
+	if m.printedAny {
+		body = append([]string{""}, body...)
+	}
 	// Keep the live region inside the terminal: drop the oldest live lines.
 	if room := m.height - len(footer); len(body) > room {
 		body = body[len(body)-max(0, room):]
@@ -196,6 +199,9 @@ func (m *model) statusLine(width int) string {
 func (m *model) phaseLabel() string {
 	switch m.phase {
 	case phaseSearching:
+		if !m.orchestrator.WebSearchEnabled() {
+			return "Answering without web search"
+		}
 		return "Searching the web"
 	case phaseReading:
 		if m.reasoning != "" {
@@ -244,9 +250,15 @@ func (m *model) idleHint() string {
 		return hint + "  q quit"
 	}
 	if t := m.lastTiming; t.TotalMs > 0 && len(m.turns) > 0 {
+		if !m.orchestrator.WebSearchEnabled() {
+			return "Answered in " + seconds(t.LLMMs)
+		}
 		return fmt.Sprintf("Searched in %s, answered in %s", seconds(t.SearchMs), seconds(t.LLMMs))
 	}
 	if len(m.turns) == 0 {
+		if !m.orchestrator.WebSearchEnabled() {
+			return "Web search is off until you set TAVILY_API_KEY. / for commands"
+		}
 		return "/ for commands, @[file] to attach a file"
 	}
 	return ""

@@ -23,7 +23,8 @@ const systemPrompt = `You are a helpful search assistant for developers. Answer 
 - Put any multi-line code in fenced code blocks with an explicit language tag
 - Use standard markdown lists with one item per line when listing steps, tradeoffs, or examples
 - If the search results don't contain enough info, say so honestly
-- Do NOT make up information not present in the sources
+- Do not invent facts; when the sources do not cover something, say so
+- If no search results are provided, answer from your own knowledge and say in one short line that no web sources were used
 - Use ASCII diagrams only when they materially improve understanding of structure, flow, or relationships
 - If you include an ASCII diagram, put it in a fenced text block and keep it compact, aligned, and readable in a terminal
 - Do not force diagrams when bullets or prose are clearer`
@@ -57,6 +58,13 @@ func NewOrchestrator(searchProvider search.SearchProvider, llmProvider llm.LLMPr
 		outputFormat:   outputFormat,
 		projectContext: pc,
 	}
+}
+
+// WebSearchEnabled is false when no search key is configured; answers then
+// come from the model alone.
+func (o *Orchestrator) WebSearchEnabled() bool {
+	_, off := o.searchProvider.(noSearch)
+	return !off
 }
 
 func (o *Orchestrator) Search(ctx context.Context, query string) ([]search.SearchResult, error) {
@@ -118,6 +126,9 @@ func (o *Orchestrator) SearchAndAnswerPiped(ctx context.Context, input PipedInpu
 func buildMessages(query string, searchResults []search.SearchResult, conversationHistory []llm.Message, attachedFiles []AttachedFile, outputFormat string, pc *projectctx.ProjectContext) []llm.Message {
 	var contextBlock strings.Builder
 	contextBlock.WriteString("Search results:\n\n")
+	if len(searchResults) == 0 {
+		contextBlock.WriteString("None. Web search was not run for this question.\n\n")
+	}
 	for i, result := range searchResults {
 		safeResult := sanitizeSearchResult(result)
 		fmt.Fprintf(&contextBlock, "[%d] %s\n%s\n%s\n\n", i+1, safeResult.Title, safeResult.URL, safeResult.Content)
@@ -174,6 +185,9 @@ func buildPipedUserContent(input PipedInput, searchResults []search.SearchResult
 	}
 
 	user.WriteString("\nWeb search results:\n\n")
+	if len(searchResults) == 0 {
+		user.WriteString("None. Web search was not run for this question.\n\n")
+	}
 	for i, result := range searchResults {
 		safeResult := sanitizeSearchResult(result)
 		fmt.Fprintf(&user, "[%d] %s\n%s\n%s\n\n", i+1, safeResult.Title, safeResult.URL, safeResult.Content)
@@ -250,3 +264,8 @@ func sourceDomain(rawURL string) string {
 	}
 	return strings.TrimPrefix(parsed.Hostname(), "www.")
 }
+
+// noSearch stands in for web search when no Tavily key is set.
+type noSearch struct{}
+
+func (noSearch) Search(context.Context, string, int) ([]search.SearchResult, error) { return nil, nil }

@@ -48,15 +48,17 @@ func normalizeResolvedTheme(theme string) string {
 	}
 }
 
+// detectPreferredTheme checks COLORFGBG, which costs nothing, then asks the
+// terminal for its background color, then (on macOS) the system appearance.
 func detectPreferredTheme() string {
-	if termenv.HasDarkBackground() {
-		return fallbackResolvedTheme
-	}
-	if termenv.BackgroundColor() != nil {
-		return "light"
-	}
 	if theme := detectThemeFromColorFGBG(os.Getenv("COLORFGBG")); theme != "" {
 		return theme
+	}
+	if background := termenv.BackgroundColor(); background != nil {
+		if termenv.HasDarkBackground() {
+			return fallbackResolvedTheme
+		}
+		return "light"
 	}
 	if runtime.GOOS == "darwin" {
 		if theme := detectThemeFromMacOS(); theme != "" {

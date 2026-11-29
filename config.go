@@ -348,9 +348,13 @@ func newModelClient(cfg Config) (*llm.Client, error) {
 }
 
 func initProviders(cfg Config) (search.SearchProvider, llm.LLMProvider, error) {
-	searchProvider, err := search.NewTavily(cfg.TavilyAPIKey, cfg.SearchDepth, cfg.MaxResults)
-	if err != nil {
-		return nil, nil, fmt.Errorf("search setup failed: %w", err)
+	var searchProvider search.SearchProvider = noSearch{}
+	if strings.TrimSpace(cfg.TavilyAPIKey) != "" {
+		tavily, err := search.NewTavily(cfg.TavilyAPIKey, cfg.SearchDepth, cfg.MaxResults)
+		if err != nil {
+			return nil, nil, fmt.Errorf("search setup failed: %w", err)
+		}
+		searchProvider = tavily
 	}
 	client, err := newModelClient(cfg)
 	if err != nil {

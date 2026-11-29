@@ -144,6 +144,11 @@ func readLastErrorOutput(ctx context.Context) (string, string, error) {
 		return "", "", fmt.Errorf("read last error command: %w", err)
 	}
 
+	// The command runs in your shell, so only trust a file you own that no one
+	// else can write: the temp dir may be shared with other users.
+	if err := checkPrivateFile(path); err != nil {
+		return "", "", fmt.Errorf("refusing to run %s: %w", path, err)
+	}
 	command := strings.TrimSpace(string(data))
 	if command == "" {
 		return "", "", fmt.Errorf("No recent error found. Try: your-command 2>&1 | seek")

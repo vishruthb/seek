@@ -175,3 +175,44 @@ func TestUpdateConfigFileKeepsFileValuesAndSkipsEnvSecrets(t *testing.T) {
 		t.Fatalf("config did not round-trip: %+v\n%s", cfg, written)
 	}
 }
+
+// SEEK_PROVIDER must not inherit model or base_url written for another
+// provider, or that provider's key goes to the wrong host.
+func TestEnvProviderDoesNotReuseFileEndpoint(t *testing.T) {
+	clearProviderEnv(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	path := ConfigPath()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	body := "provider = \"custom\"\nbase_url = \"https://a.example/v1\"\nmodel = \"openrouter/free\"\n"
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SEEK_PROVIDER", "groq")
+	t.Setenv("GROQ_API_KEY", "gsk-env")
+	cfg, err := LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := cfg.resolveModel()
+	if got.BaseURL != "https://api.groq.com/openai/v1" || got.Model == "openrouter/free" {
+		t.Fatalf("Groq key would go to %s with model %q", got.BaseURL, got.Model)
+	}
+}
+
+// A custom endpoint never receives OPENAI_API_KEY: it may be any host.
+func TestCustomEndpointIgnoresOpenAIKey(t *testing.T) {
+	clearProviderEnv(t)
+	t.Setenv("OPENAI_API_KEY", "sk-openai")
+	cfg := DefaultConfig()
+	cfg.Provider, cfg.BaseURL, cfg.Model = "custom", "https://a.example/v1", "m"
+	if got := cfg.resolveModel(); got.APIKey != "" {
+		t.Fatalf("custom endpoint got the OpenAI key")
+	}
+	t.Setenv("SEEK_API_KEY", "seek-key")
+	if got := cfg.resolveModel(); got.APIKey != "seek-key" {
+		t.Fatalf("expected SEEK_API_KEY, got %q", got.APIKey)
+	}
+}

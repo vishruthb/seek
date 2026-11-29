@@ -125,7 +125,12 @@ func applyEnvOverrides(cfg *Config) {
 			*target = value
 		}
 	}
-	set("SEEK_PROVIDER", &cfg.Provider)
+	// A provider from the environment starts clean: a model or base_url
+	// written for another provider must not carry over, or that provider's
+	// key would go to the wrong host.
+	if provider := strings.ToLower(strings.TrimSpace(os.Getenv("SEEK_PROVIDER"))); provider != "" && provider != strings.ToLower(strings.TrimSpace(cfg.Provider)) {
+		cfg.Provider, cfg.Model, cfg.BaseURL = provider, "", ""
+	}
 	set("SEEK_MODEL", &cfg.Model)
 	set("SEEK_BASE_URL", &cfg.BaseURL)
 	set("TAVILY_API_KEY", &cfg.TavilyAPIKey)
@@ -302,7 +307,9 @@ func (c Config) resolveModel() modelSettings {
 func (c Config) presetSettings(name string) modelSettings {
 	preset, ok := llm.LookupPreset(name)
 	if !ok {
-		preset = llm.Preset{Name: llm.CustomPreset, Label: "custom endpoint", KeyEnv: []string{"SEEK_API_KEY", "OPENAI_API_KEY"}}
+		// A custom endpoint can be any host, so it only gets SEEK_API_KEY or
+		// its own [keys] entry, never another provider's key.
+		preset = llm.Preset{Name: llm.CustomPreset, Label: "custom endpoint", KeyEnv: []string{"SEEK_API_KEY"}}
 	}
 	settings := modelSettings{
 		Provider: preset.Name,

@@ -100,16 +100,15 @@ func (c *Client) Model() string    { return c.model }
 func (c *Client) Preconnect(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpointURL(c.baseURL, "models"), nil)
+	// HEAD needs no auth and no body; any status warms the connection.
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, endpointURL(c.baseURL, "models"), nil)
 	if err != nil {
 		return
 	}
-	c.authorize(req)
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return
 	}
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
 	_ = resp.Body.Close()
 }
 

@@ -1,25 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { useInView } from "framer-motion";
+import { copyButton } from "@/content/site";
 
 type CodeBlockProps = {
   code: string;
-  label?: string;
-  pulseOnView?: boolean;
-  className?: string;
 };
 
-export default function CodeBlock({
-  code,
-  label,
-  pulseOnView = false,
-  className = "",
-}: CodeBlockProps) {
+export default function CodeBlock({ code }: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
-  const isInView = useInView(ref, { once: true, margin: "-20% 0px" });
 
   useEffect(() => {
     if (!copied) {
@@ -39,30 +29,21 @@ export default function CodeBlock({
   }
 
   return (
-    <div
-      ref={ref}
-      className={`relative rounded-2xl border border-border-subtle bg-bg-terminal/95 shadow-glow ${
-        pulseOnView && isInView ? "shadow-terminal" : ""
-      } ${className}`}
-    >
-      <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-4 py-2 text-[0.7rem] uppercase tracking-[0.2em] text-text-secondary">
-        <span>{label ?? "Install"}</span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="inline-flex items-center gap-2 rounded-full border border-border-subtle px-3 py-1 font-mono text-[0.75rem] text-text-primary transition-colors duration-100 hover:border-border-active hover:text-text-bright"
-          aria-label="Copy code block"
-        >
-          {copied ? "✓ Copied" : "Copy"}
-        </button>
-      </div>
+    <div className="flex items-start gap-4 rounded-card border border-hairline bg-canvas-soft p-4">
+      <pre className="min-w-0 flex-1 whitespace-pre-wrap font-mono text-code-md text-ink [overflow-wrap:anywhere]">
+        <code>{code}</code>
+      </pre>
       <button
         type="button"
         onClick={handleCopy}
-        className="block w-full overflow-x-auto whitespace-pre px-4 py-4 text-left font-mono text-sm text-accent-lime outline-none"
+        aria-label={copyButton.ariaLabel}
+        className="-my-3 inline-flex min-h-11 shrink-0 items-center rounded-control bg-canvas px-4 text-button text-ink transition-colors duration-150 hover:bg-hairline focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ink md:-my-2 md:min-h-9"
       >
-        <code>{code}</code>
+        {copied ? copyButton.done : copyButton.idle}
       </button>
+      <span className="sr-only" aria-live="polite">
+        {copied ? copyButton.done : ""}
+      </span>
     </div>
   );
 }

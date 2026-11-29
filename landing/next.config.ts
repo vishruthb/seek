@@ -8,6 +8,11 @@ const normalizedBasePath =
 
 const nextConfig: NextConfig = {
   output: "export",
+  // Exposed so metadata icon URLs can carry the base path; Next does not
+  // prefix those automatically.
+  env: {
+    NEXT_PUBLIC_BASE_PATH: normalizedBasePath,
+  },
   ...(normalizedBasePath
     ? {
         basePath: normalizedBasePath,

@@ -45,7 +45,7 @@ func TestVerifyCleanPass(t *testing.T) {
 	}
 	prompt := verifier.lastUserMessage()
 	for _, want := range []string{
-		"[1] quote from P1 (P1.S1): We adopted microservices in 2019.",
+		"[1] quote from P1 (P1.S1): *We adopted microservices in 2019.*",
 		"[2] connection: A commenter reports the opposite.",
 		"[3] quote from P2 (P2.S2): A small team can run microservices when the platform is managed.",
 		"P1.S2: There were only three engineers at the time.",
@@ -258,8 +258,8 @@ func TestMarkdownRendersExcerptsAndConnections(t *testing.T) {
 		"> — dana · answer to “How do small teams manage many services?” · softwareengineering.stackexchange.com · 2015 [3]",
 		"> — erin · asking “How do small teams manage many services?” · softwareengineering.stackexchange.com · 2015 [3]",
 		"```\ndocker compose up --build\nmake test\n```\n>\n> — Runbook · example.com [4]",
-		`**Not covered:** No source covers \[large\] teams.`,
-		"_Excerpts are verbatim; italic lines are seek's own. Composition verified._",
+		`**Not covered.** No source covers \[large\] teams.`,
+		"_Quoted text is verbatim. Italic lines are seek's own. Checked against the sources, nothing changed._",
 	} {
 		if !strings.Contains(md, want) {
 			t.Errorf("markdown is missing:\n%s\n--- got ---\n%s", want, md)
@@ -278,11 +278,11 @@ func TestMarkdownCheckLine(t *testing.T) {
 		check Check
 		want  string
 	}{
-		{Check{}, "Composition not verified."},
-		{Check{Verified: true}, "Composition verified."},
-		{Check{Verified: true, Removed: 2}, "Composition verified: 2 removed."},
-		{Check{Verified: true, Repaired: 1}, "Composition verified: 1 extended."},
-		{Check{Verified: true, Removed: 1, Repaired: 3}, "Composition verified: 1 removed, 3 extended."},
+		{Check{}, "Not checked against the sources."},
+		{Check{Verified: true}, "Checked against the sources, nothing changed."},
+		{Check{Verified: true, Removed: 2}, "Checked against the sources, 2 removed."},
+		{Check{Verified: true, Repaired: 1}, "Checked against the sources, 1 extended."},
+		{Check{Verified: true, Removed: 1, Repaired: 3}, "Checked against the sources, 1 removed, 3 extended."},
 	}
 	for _, tc := range cases {
 		md := Markdown(&Answer{Blocks: []Block{quote}, Sources: sources, Check: tc.check})
@@ -292,7 +292,7 @@ func TestMarkdownCheckLine(t *testing.T) {
 	}
 
 	empty := Markdown(&Answer{Gap: "Nothing relevant was found."})
-	if empty != "**Not covered:** Nothing relevant was found." {
+	if empty != "**Not covered.** Nothing relevant was found." {
 		t.Errorf("an answer without excerpts shows only its gap: %q", empty)
 	}
 	if got := Markdown(&Answer{}); got != "" {

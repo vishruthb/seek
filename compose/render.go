@@ -12,6 +12,9 @@ import (
 // text, are set in italics so the two can never be confused.
 func Markdown(answer *Answer) string {
 	var b strings.Builder
+	if answer.Gist != "" {
+		fmt.Fprintf(&b, "*%s*\n\n", escapeMarkdown(answer.Gist))
+	}
 	for _, block := range answer.Blocks {
 		switch block.Type {
 		case BlockQuote:
@@ -21,7 +24,7 @@ func Markdown(answer *Answer) string {
 		}
 	}
 	if answer.Gap != "" {
-		fmt.Fprintf(&b, "**Not covered:** %s\n\n", escapeMarkdown(answer.Gap))
+		fmt.Fprintf(&b, "**Not covered.** %s\n\n", escapeMarkdown(answer.Gap))
 	}
 	if !answer.Empty() {
 		b.WriteString(checkLine(answer))
@@ -96,12 +99,12 @@ func ThreadRole(passageKind string) string {
 }
 
 func checkLine(answer *Answer) string {
-	parts := []string{"Excerpts are verbatim; italic lines are seek's own."}
+	parts := []string{"Quoted text is verbatim. Italic lines are seek's own."}
 	switch {
 	case !answer.Check.Verified:
-		parts = append(parts, "Composition not verified.")
+		parts = append(parts, "Not checked against the sources.")
 	case answer.Check.Removed == 0 && answer.Check.Repaired == 0:
-		parts = append(parts, "Composition verified.")
+		parts = append(parts, "Checked against the sources, nothing changed.")
 	default:
 		detail := []string{}
 		if answer.Check.Removed > 0 {
@@ -110,7 +113,7 @@ func checkLine(answer *Answer) string {
 		if answer.Check.Repaired > 0 {
 			detail = append(detail, fmt.Sprintf("%d extended", answer.Check.Repaired))
 		}
-		parts = append(parts, "Composition verified: "+strings.Join(detail, ", ")+".")
+		parts = append(parts, "Checked against the sources, "+strings.Join(detail, ", ")+".")
 	}
 	return "_" + strings.Join(parts, " ") + "_"
 }

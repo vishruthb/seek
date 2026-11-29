@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -244,7 +245,13 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "missing q")
 		return
 	}
-	result, err := s.opts.Engine.Search(r.Context(), question)
+	// fast=1 is the as-you-type lookup: lexical only, nothing leaves the
+	// machine.
+	search := s.opts.Engine.Search
+	if r.URL.Query().Get("fast") == "1" {
+		search = s.opts.Engine.Peek
+	}
+	result, err := search(r.Context(), question)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -302,7 +309,11 @@ func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request) {
 		Web:      strings.ToLower(req.Web),
 		NoVerify: req.Verify != nil && !*req.Verify,
 	}, func(event engine.Event) {
-		stream.send(map[string]any{"type": "stage", "stage": event.Stage, "message": event.Message})
+		line := map[string]any{"type": "stage", "stage": event.Stage, "message": event.Message}
+		if len(event.Passages) > 0 {
+			line["passages"] = event.Passages
+		}
+		stream.send(line)
 	})
 	if result != nil && result.Web.Used {
 		s.kickBackfill()
@@ -440,6 +451,8 @@ func (s *Server) kickBackfill() {
 // ---- static site ----
 
 func (s *Server) staticHandler() http.Handler {
+	// Not every system's MIME table knows web fonts.
+	_ = mime.AddExtensionType(".woff2", "font/woff2")
 	files := http.FileServer(http.FS(s.opts.Static))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {

@@ -62,14 +62,14 @@ type searchPlan struct {
 // stays in the corpus, so the next question on the topic is answered locally.
 func (e *Engine) discover(ctx context.Context, question string, stems []string, reason string, emit func(Event)) WebReport {
 	report := WebReport{Used: true, Reason: reason}
-	emit(Event{StageDiscover, "Reading the web: " + reason})
+	emit(Event{Stage: StageDiscover, Message: "Reading the web: " + reason})
 
 	plan := e.planSearch(ctx, question)
 	report.Queries = append([]string{}, plan.Keywords...)
 	if e.WebSearch != nil && plan.Web != "" {
 		report.Queries = append(report.Queries, plan.Web)
 	}
-	emit(Event{StageDiscover, "Searching for " + strings.Join(quoteAll(report.Queries), ", ")})
+	emit(Event{Stage: StageDiscover, Message: "Searching for " + strings.Join(quoteAll(report.Queries), ", ")})
 
 	budget := e.Config.WebTimeout
 	if budget <= 0 {
@@ -94,7 +94,7 @@ func (e *Engine) discover(ctx context.Context, question string, stems []string, 
 		report.Read = append(report.Read, entry)
 		if entry.Error == "" {
 			read++
-			emit(Event{StageRead, fmt.Sprintf("Read %s", shorten(firstNonEmpty(entry.Title, entry.URL), 72))})
+			emit(Event{Stage: StageRead, Message: fmt.Sprintf("Read %s", shorten(firstNonEmpty(entry.Title, entry.URL), 72))})
 		}
 	}
 
@@ -122,7 +122,7 @@ func (e *Engine) discover(ctx context.Context, question string, stems []string, 
 		if len(urls) == 0 {
 			return
 		}
-		emit(Event{StageRead, fmt.Sprintf("Reading %d pages and discussions", len(urls))})
+		emit(Event{Stage: StageRead, Message: fmt.Sprintf("Reading %d pages and discussions", len(urls))})
 		ingester := &ingest.Ingester{Store: e.Store, Fetcher: e.Fetcher}
 		ingester.IngestURLs(ctx, sourceID, urls, ingest.DiscoverFreshness(), func(doc ingest.DocResult) {
 			entry := ReadDoc{URL: doc.URL, Title: doc.Title, Passages: doc.Passages, New: doc.Created}
@@ -135,7 +135,7 @@ func (e *Engine) discover(ctx context.Context, question string, stems []string, 
 	wg.Wait()
 
 	if read == 0 {
-		emit(Event{StageDiscover, "No new sources found"})
+		emit(Event{Stage: StageDiscover, Message: "No new sources found"})
 		return report
 	}
 	_ = e.Store.RecordDiscovery(question, stems)

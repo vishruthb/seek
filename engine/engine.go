@@ -24,7 +24,7 @@ const (
 	WebAlways = "always"
 	WebNever  = "never"
 
-	defaultWebTimeout = 14 * time.Second
+	defaultWebTimeout = 10 * time.Second
 )
 
 type Config struct {
@@ -47,6 +47,9 @@ type Engine struct {
 type Event struct {
 	Stage   string `json:"stage"`
 	Message string `json:"message"`
+	// Passages is set once retrieval has settled, so a reader can start on
+	// the raw evidence while the editor is still arranging it.
+	Passages []PassageHit `json:"passages,omitempty"`
 }
 
 const (
@@ -148,6 +151,23 @@ func (e *Engine) Search(ctx context.Context, question string) (*Result, error) {
 	return result, nil
 }
 
+// Peek returns the passages that match a question's words, using only the
+// lexical index: no model, no embedding call, no network. It is fast enough
+// to run on every keystroke.
+func (e *Engine) Peek(ctx context.Context, question string) (*Result, error) {
+	started := time.Now()
+	lexical := &retrieve.Retriever{Store: e.Store}
+	found, err := lexical.Search(ctx, question, retrieve.Options{SelectK: 4, PerDoc: 1, RerankK: 20, LexicalK: 40})
+	if err != nil {
+		return nil, err
+	}
+	result := &Result{Question: question, Resolved: question, Coverage: found.Coverage, Retrieval: found.Stats}
+	result.Passages = hits(found.Evidence)
+	result.Timing.RetrieveMs = time.Since(started).Milliseconds()
+	result.Timing.TotalMs = result.Timing.RetrieveMs
+	return result, nil
+}
+
 // Ask answers a question. emit may be nil. When composing fails the partial
 // result (question, passages, web report) is returned alongside the error so
 // callers can still show what was found.
@@ -166,14 +186,14 @@ func (e *Engine) Ask(ctx context.Context, req Request, emit func(Event)) (*Resul
 
 	// 1. Fold conversational context into a standalone question.
 	if len(req.History) > 0 && e.LLM != nil {
-		emit(Event{StageResolve, "Reading the question in context"})
+		emit(Event{Stage: StageResolve, Message: "Reading the question in context"})
 		start := time.Now()
 		result.Resolved = e.resolve(ctx, req.History, question)
 		result.Timing.ResolveMs = time.Since(start).Milliseconds()
 	}
 
 	// 2. Search what seek has already read.
-	emit(Event{StageLocal, "Searching your corpus"})
+	emit(Event{Stage: StageLocal, Message: "Searching your library"})
 	start := time.Now()
 	found, err := e.retriever().Search(ctx, result.Resolved, e.Config.Retrieve)
 	if err != nil {
@@ -211,9 +231,9 @@ func (e *Engine) Ask(ctx context.Context, req Request, emit func(Event)) (*Resul
 			return result, err
 		}
 	case !found.Coverage.Sufficient && !remembered:
-		reason := fmt.Sprintf("your corpus has only %d on-topic passage(s)", found.Coverage.Strong)
+		reason := fmt.Sprintf("your library has only %d on-topic passage(s)", found.Coverage.Strong)
 		if found.Coverage.Strong == 0 {
-			reason = "nothing in your corpus covers this yet"
+			reason = "nothing in your library covers this yet"
 		}
 		if err := readWeb(reason); err != nil {
 			return result, err
@@ -226,7 +246,11 @@ func (e *Engine) Ask(ctx context.Context, req Request, emit func(Event)) (*Resul
 
 	// 4. One editorial call: plan the arrangement of excerpts.
 	plan := func() (*compose.Pack, error) {
-		emit(Event{StageCompose, fmt.Sprintf("Arranging excerpts from %d passages", len(found.Evidence))})
+		emit(Event{
+			Stage:    StageCompose,
+			Message:  fmt.Sprintf("Choosing sentences from %d passages", len(found.Evidence)),
+			Passages: result.Passages,
+		})
 		start := time.Now()
 		pack := compose.NewPack(found.Evidence)
 		answer, err := compose.Plan(ctx, e.LLM, result.Resolved, pack)
@@ -246,7 +270,7 @@ func (e *Engine) Ask(ctx context.Context, req Request, emit func(Event)) (*Resul
 	// answer and the web has not been read for this question, read it once
 	// and compose again.
 	if webAllowed && mode == WebAuto && !result.Web.Used && !remembered && needsMore(result.Answer) {
-		if err := readWeb("your corpus did not answer this"); err != nil {
+		if err := readWeb("your library did not answer this"); err != nil {
 			return result, err
 		}
 		if pack, err = plan(); err != nil {
@@ -257,7 +281,7 @@ func (e *Engine) Ask(ctx context.Context, req Request, emit func(Event)) (*Resul
 
 	// 5. One verification call: check the composition against its sources.
 	if e.Config.Verify && !req.NoVerify && !answer.Empty() {
-		emit(Event{StageVerify, "Checking the composition against its sources"})
+		emit(Event{Stage: StageVerify, Message: "Checking the answer against its sources"})
 		start = time.Now()
 		compose.Verify(ctx, e.LLM, answer, pack)
 		result.Timing.VerifyMs = time.Since(start).Milliseconds()
@@ -267,7 +291,7 @@ func (e *Engine) Ask(ctx context.Context, req Request, emit func(Event)) (*Resul
 	}
 	answer.Question = question
 
-	emit(Event{StageDone, "Done"})
+	emit(Event{Stage: StageDone, Message: "Done"})
 	return result, nil
 }
 

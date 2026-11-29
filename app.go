@@ -64,6 +64,15 @@ type (
 		RequestID int
 		Err       error
 	}
+	// streamBatchMsg carries every stream event that was queued when the UI
+	// read the stream, so a fast backend costs one Update, not one per token.
+	streamBatchMsg struct {
+		RequestID int
+		Text      string
+		Done      bool
+		Err       error
+	}
+	renderFrameMsg struct{}
 	startQueryMsg struct {
 		Query    string
 		FollowUp bool
@@ -182,6 +191,11 @@ type model struct {
 	timingVisible           bool
 	timingSeq               int
 	updateAvailable         string
+
+	renderCache blockCache
+	rendererKey string
+	renderDirty bool
+	frameArmed  bool
 
 	requestID  int
 	requestCtx context.Context
@@ -329,73 +343,22 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(m.startLLMStream(results), m.spinner.Tick)
 
 	case tokenMsg:
-		if msg.RequestID != m.requestID || m.currentTurn < 0 {
-			return m, nil
-		}
-		token := sanitizeTerminalText(msg.Text)
-		if token == "" {
-			if m.streamSub != nil {
-				return m, waitForMsg(m.streamSub)
-			}
-			return m, nil
-		}
-		if m.waitingFirstToken {
-			m.waitingFirstToken = false
-			if m.state == StateLoading {
-				m.state = StateViewing
-				m.applyLayout()
-			}
-		}
-		m.streaming = true
-		m.turns[m.currentTurn].Response += token
-		m.turns[m.currentTurn].Error = ""
-		m.tokenCount += len(strings.Fields(token))
-		m.refreshViewport(false)
-		if m.streamSub != nil {
-			return m, waitForMsg(m.streamSub)
-		}
-		return m, nil
+		return m, m.handleStreamBatch(streamBatchMsg{RequestID: msg.RequestID, Text: msg.Text})
 
 	case streamDoneMsg:
-		if msg.RequestID != m.requestID {
-			return m, nil
-		}
-		if !m.llmStartTime.IsZero() {
-			m.lastLLMMs = time.Since(m.llmStartTime).Milliseconds()
-		}
-		m.lastTotalMs = m.lastSearchMs + m.lastLLMMs
-		m.lastTiming = SearchTiming{
-			SearchMs: m.lastSearchMs,
-			LLMMs:    m.lastLLMMs,
-			TotalMs:  m.lastTotalMs,
-		}
-		m.timingVisible = true
-		m.timingSeq++
-		turnIndex := m.currentTurn
-		m.finishRequest()
-		if m.state == StateLoading {
-			m.state = StateViewing
-			m.applyLayout()
-		}
-		m.refreshViewport(m.autoScroll)
-		cmds := []tea.Cmd{clearTimingCmd(m.timingSeq)}
-		if cmd := m.saveTurnToHistoryCmd(turnIndex); cmd != nil {
-			cmds = append(cmds, cmd)
-		}
-		return m, tea.Batch(cmds...)
+		return m, m.handleStreamBatch(streamBatchMsg{RequestID: msg.RequestID, Done: true})
 
 	case streamErrMsg:
-		if msg.RequestID != m.requestID {
-			return m, nil
+		return m, m.handleStreamBatch(streamBatchMsg{RequestID: msg.RequestID, Err: msg.Err})
+
+	case streamBatchMsg:
+		return m, m.handleStreamBatch(msg)
+
+	case renderFrameMsg:
+		m.frameArmed = false
+		if m.renderDirty {
+			m.refreshViewport(false)
 		}
-		m.finishRequest()
-		if m.currentTurn >= 0 {
-			m.turns[m.currentTurn].Error = friendlyError(msg.Err, m.config)
-		}
-		m.state = StateViewing
-		m.syncSources()
-		m.applyLayout()
-		m.refreshViewport(false)
 		return m, nil
 
 	case historySavedMsg:
@@ -972,6 +935,82 @@ func (m *model) retryPipedTurn() tea.Cmd {
 	return tea.Batch(m.startSearch(), m.spinner.Tick)
 }
 
+// frameInterval caps how often streamed text is re-rendered.
+var frameInterval = 33 * time.Millisecond
+
+func (m *model) handleStreamBatch(msg streamBatchMsg) tea.Cmd {
+	if msg.RequestID != m.requestID || m.currentTurn < 0 {
+		return nil
+	}
+	if token := sanitizeTerminalText(msg.Text); token != "" {
+		if m.waitingFirstToken {
+			m.waitingFirstToken = false
+			if m.state == StateLoading {
+				m.state = StateViewing
+				m.applyLayout()
+			}
+		}
+		m.streaming = true
+		m.turns[m.currentTurn].Response += token
+		m.turns[m.currentTurn].Error = ""
+		m.tokenCount += len(strings.Fields(token))
+		m.renderDirty = true
+	}
+
+	switch {
+	case msg.Err != nil:
+		m.finishRequest()
+		m.turns[m.currentTurn].Error = friendlyError(msg.Err, m.config)
+		m.state = StateViewing
+		m.syncSources()
+		m.applyLayout()
+		m.refreshViewport(false)
+		return nil
+	case msg.Done:
+		return m.completeStream()
+	}
+
+	cmds := []tea.Cmd{m.scheduleFrame()}
+	if m.streamSub != nil {
+		cmds = append(cmds, waitForStream(m.streamSub))
+	}
+	return tea.Batch(cmds...)
+}
+
+func (m *model) scheduleFrame() tea.Cmd {
+	if !m.renderDirty || m.frameArmed {
+		return nil
+	}
+	m.frameArmed = true
+	return tea.Tick(frameInterval, func(time.Time) tea.Msg { return renderFrameMsg{} })
+}
+
+func (m *model) completeStream() tea.Cmd {
+	if !m.llmStartTime.IsZero() {
+		m.lastLLMMs = time.Since(m.llmStartTime).Milliseconds()
+	}
+	m.lastTotalMs = m.lastSearchMs + m.lastLLMMs
+	m.lastTiming = SearchTiming{
+		SearchMs: m.lastSearchMs,
+		LLMMs:    m.lastLLMMs,
+		TotalMs:  m.lastTotalMs,
+	}
+	m.timingVisible = true
+	m.timingSeq++
+	turnIndex := m.currentTurn
+	m.finishRequest()
+	if m.state == StateLoading {
+		m.state = StateViewing
+		m.applyLayout()
+	}
+	m.refreshViewport(m.autoScroll)
+	cmds := []tea.Cmd{clearTimingCmd(m.timingSeq)}
+	if cmd := m.saveTurnToHistoryCmd(turnIndex); cmd != nil {
+		cmds = append(cmds, cmd)
+	}
+	return tea.Batch(cmds...)
+}
+
 func (m *model) startSearch() tea.Cmd {
 	if m.currentTurn < 0 || m.requestCtx == nil || m.orchestrator == nil {
 		return nil
@@ -993,7 +1032,7 @@ func (m *model) startLLMStream(results []searchpkg.SearchResult) tea.Cmd {
 		return nil
 	}
 
-	sub := make(chan tea.Msg, 64)
+	sub := make(chan tea.Msg, 256)
 	m.streamSub = sub
 
 	ctx := m.requestCtx
@@ -1031,7 +1070,7 @@ func (m *model) startLLMStream(results []searchpkg.SearchResult) tea.Cmd {
 		sendStreamMsg(ctx, sub, streamDoneMsg{RequestID: requestID})
 	}()
 
-	return waitForMsg(sub)
+	return waitForStream(sub)
 }
 
 func (m *model) conversationHistory() []llmpkg.Message {
@@ -1156,6 +1195,11 @@ func (m *model) initRenderer() {
 	if m.summaryW <= 0 {
 		return
 	}
+	key := fmt.Sprintf("%d|%s", m.viewport.Width, m.styles.Name)
+	if m.renderer != nil && m.rendererKey == key {
+		return
+	}
+	m.rendererKey = key
 
 	renderer, err := glamour.NewTermRenderer(
 		glamour.WithWordWrap(max(1, m.viewport.Width-2)),
@@ -1169,6 +1213,7 @@ func (m *model) initRenderer() {
 }
 
 func (m *model) refreshViewport(forceBottom bool) {
+	m.renderDirty = false
 	m.output = strings.TrimSpace(m.currentViewportMarkdown())
 
 	if m.renderer == nil {
@@ -2303,7 +2348,11 @@ func prepareMarkdownForRender(markdown string) string {
 }
 
 func (m *model) renderMarkdown(markdown string) string {
-	prepared, blocks := m.injectCodeBlockPlaceholders(prepareMarkdownForRender(markdown))
+	return m.renderCache.render(m.rendererKey, prepareMarkdownForRender(markdown), m.renderBlock)
+}
+
+func (m *model) renderBlock(markdown string) string {
+	prepared, blocks := m.injectCodeBlockPlaceholders(markdown)
 	rendered := prepared
 	if m.renderer != nil && strings.TrimSpace(prepared) != "" {
 		if out, err := m.renderer.Render(prepared); err == nil {
@@ -2627,6 +2676,52 @@ func waitForMsg(sub <-chan tea.Msg) tea.Cmd {
 		}
 		return msg
 	}
+}
+
+// waitForStream blocks for one stream event, then drains whatever else is
+// already queued into a single batch. A terminal event (done or error) ends
+// the batch so it is never dropped.
+func waitForStream(sub <-chan tea.Msg) tea.Cmd {
+	return func() tea.Msg {
+		msg, ok := <-sub
+		if !ok {
+			return nil
+		}
+		var (
+			batch streamBatchMsg
+			text  strings.Builder
+		)
+		for !addStreamMsg(&batch, &text, msg) {
+			select {
+			case msg, ok = <-sub:
+				if ok {
+					continue
+				}
+			default:
+			}
+			break
+		}
+		batch.Text = text.String()
+		return batch
+	}
+}
+
+// addStreamMsg folds one stream event into batch and reports whether it was
+// terminal.
+func addStreamMsg(batch *streamBatchMsg, text *strings.Builder, msg tea.Msg) bool {
+	switch msg := msg.(type) {
+	case tokenMsg:
+		batch.RequestID = msg.RequestID
+		text.WriteString(msg.Text)
+		return false
+	case streamDoneMsg:
+		batch.RequestID = msg.RequestID
+		batch.Done = true
+	case streamErrMsg:
+		batch.RequestID = msg.RequestID
+		batch.Err = msg.Err
+	}
+	return true
 }
 
 func sendStreamMsg(ctx context.Context, sub chan<- tea.Msg, msg tea.Msg) {

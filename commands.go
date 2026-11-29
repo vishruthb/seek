@@ -195,12 +195,12 @@ func (m *model) resumeHistoryRecords(records []historypkg.SearchRecord) tea.Cmd 
 func providerOptions(*model) []suggestion {
 	items := make([]suggestion, 0, len(llmpkg.Presets)+1)
 	for _, preset := range llmpkg.Presets {
-		detail := preset.Label
+		detail := ""
 		switch {
 		case preset.Local:
-			detail += ", local"
+			detail = "local"
 		case preset.KeyFromEnv() != "":
-			detail += ", key in env"
+			detail = "key in env"
 		}
 		items = append(items, suggestion{Title: preset.Name, Detail: detail, Value: preset.Name})
 	}

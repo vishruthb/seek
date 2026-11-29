@@ -27,12 +27,12 @@ func TestDetectThemeFromColorFGBG(t *testing.T) {
 		value string
 		want  string
 	}{
-			{name: "empty", value: "", want: ""},
-			{name: "dark background", value: "15;0", want: "pastel"},
-			{name: "light background", value: "0;15", want: "light"},
-			{name: "triple format dark", value: "default;default;0", want: "pastel"},
-			{name: "triple format light", value: "default;default;15", want: "light"},
-			{name: "invalid", value: "unknown", want: ""},
+		{name: "empty", value: "", want: ""},
+		{name: "dark background", value: "15;0", want: "pastel"},
+		{name: "light background", value: "0;15", want: "light"},
+		{name: "triple format dark", value: "default;default;0", want: "pastel"},
+		{name: "triple format light", value: "default;default;15", want: "light"},
+		{name: "invalid", value: "unknown", want: ""},
 	}
 
 	for _, tc := range tests {

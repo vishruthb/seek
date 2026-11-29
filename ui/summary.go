@@ -119,32 +119,6 @@ func RenderCodeSelection(styles Styles, width, height int, previews []CodePrevie
 	return lipgloss.NewStyle().Width(width).Height(height).Render(content)
 }
 
-func RenderCodeBlock(styles Styles, width int, language, content string) string {
-	if width <= 0 {
-		return strings.TrimRight(content, "\n")
-	}
-
-	innerWidth := max(0, width-styles.CodeBlockFrame.GetHorizontalFrameSize())
-	if innerWidth <= 1 {
-		return fitPanelWidth(styles.CodeBlockFrame, width).Render(truncateWidth(strings.TrimRight(content, "\n"), max(1, width-styles.CodeBlockFrame.GetHorizontalFrameSize())))
-	}
-
-	body := styles.CodeBody.
-		Width(innerWidth).
-		MaxWidth(innerWidth).
-		Render(strings.TrimRight(content, "\n"))
-	labelText := truncateWidth(strings.ToUpper(safeLanguage(language)), max(1, innerWidth-2))
-	label := styles.CodeBlockHeader.Render(labelText)
-	headWidth := max(0, innerWidth-lipgloss.Width(label))
-	header := lipgloss.JoinHorizontal(
-		lipgloss.Center,
-		label,
-		styles.Dimmed.Render(strings.Repeat("─", headWidth)),
-	)
-
-	return fitPanelWidth(styles.CodeBlockFrame, width).Render(header + "\n" + body)
-}
-
 func RenderComposer(styles Styles, width, height int, state ComposerState) string {
 	if width <= 0 || height <= 0 {
 		return ""

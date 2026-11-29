@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"encoding/json"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -81,6 +80,7 @@ type Styles struct {
 	SplashTagline     lipgloss.Style
 	SplashMeta        lipgloss.Style
 	SplashHint        lipgloss.Style
+	Markdown          *MarkdownTheme
 }
 
 func LoadTheme(name string) Styles {
@@ -213,6 +213,16 @@ func LoadTheme(name string) Styles {
 		SplashHint: lipgloss.NewStyle().
 			Foreground(lipgloss.Color(palette.Accent)).
 			Bold(true),
+		Markdown: &MarkdownTheme{
+			Heading:    lipgloss.NewStyle().Foreground(lipgloss.Color(palette.Accent)),
+			Subheading: lipgloss.NewStyle().Foreground(lipgloss.Color(palette.Highlight)),
+			Code:       lipgloss.NewStyle().Foreground(lipgloss.Color(palette.Warning)),
+			CodeLabel:  lipgloss.NewStyle().Foreground(lipgloss.Color(palette.Dim)),
+			Link:       lipgloss.NewStyle().Foreground(lipgloss.Color(palette.Highlight)).Underline(true),
+			Citation:   lipgloss.NewStyle().Foreground(lipgloss.Color(palette.Dim)),
+			Muted:      lipgloss.NewStyle().Foreground(lipgloss.Color(palette.Dim)),
+			Rule:       lipgloss.NewStyle().Foreground(lipgloss.Color(palette.Border)),
+		},
 	}
 }
 
@@ -229,93 +239,6 @@ func (s Styles) HorizontalRule(width int, label string) string {
 		return s.Divider.Render(truncateWidth(prefix, width))
 	}
 	return s.Divider.Render(prefix + strings.Repeat("─", width-lipgloss.Width(prefix)))
-}
-
-func (s Styles) GlamourJSON() []byte {
-	style := map[string]any{
-		"document": map[string]any{
-			"color":        s.Palette.Text,
-			"indent":       0,
-			"block_prefix": "",
-			"block_suffix": "",
-			"margin":       0,
-		},
-		"paragraph": map[string]any{
-			"color":  s.Palette.Text,
-			"margin": 1,
-		},
-		"heading": map[string]any{
-			"color":        s.Palette.Highlight,
-			"bold":         true,
-			"block_suffix": "\n",
-		},
-		"h1": map[string]any{
-			"prefix": "## ",
-			"margin": 1,
-			"color":  s.Palette.Accent,
-			"bold":   true,
-		},
-		"h2": map[string]any{
-			"prefix": "### ",
-			"margin": 1,
-			"color":  s.Palette.Accent,
-			"bold":   true,
-		},
-		"h3": map[string]any{
-			"prefix": "#### ",
-			"margin": 1,
-			"color":  s.Palette.Highlight,
-			"bold":   true,
-		},
-		"list": map[string]any{
-			"color":        s.Palette.Text,
-			"level_indent": 4,
-		},
-		"item": map[string]any{
-			"block_prefix": "• ",
-			"color":        s.Palette.Text,
-		},
-		"enumeration": map[string]any{
-			"block_prefix": ". ",
-			"color":        s.Palette.Accent,
-			"bold":         true,
-		},
-		"link": map[string]any{
-			"color":     s.Palette.Accent,
-			"underline": true,
-		},
-		"link_text": map[string]any{
-			"color":     s.Palette.Accent,
-			"underline": true,
-		},
-		"code": map[string]any{
-			"block_prefix": "`",
-			"block_suffix": "`",
-			"color":        s.Palette.Accent,
-		},
-		"code_block": map[string]any{
-			"color":  s.Palette.Text,
-			"margin": 1,
-		},
-		"block_quote": map[string]any{
-			"color":        s.Palette.Dim,
-			"indent":       1,
-			"indent_token": "│ ",
-		},
-		"hr": map[string]any{
-			"color":  s.Palette.Border,
-			"format": "\n────────────────────────────────\n",
-		},
-		"table": map[string]any{
-			"margin": 1,
-		},
-		"strong":        map[string]any{"bold": true},
-		"emph":          map[string]any{"italic": true},
-		"strikethrough": map[string]any{"crossed_out": true},
-	}
-
-	data, _ := json.Marshal(style)
-	return data
 }
 
 func paletteFor(name string) Palette {

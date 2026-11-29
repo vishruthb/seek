@@ -13,8 +13,8 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/glamour"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	projectctx "seek/context"
 	historypkg "seek/history"
@@ -24,8 +24,6 @@ import (
 )
 
 var (
-	ansiRE       = regexp.MustCompile(`\x1b\[[0-9;]*m`)
-	codeFenceRE  = regexp.MustCompile("(?ms)```([^\\n`]*)\\n(.*?)```")
 	sourceTailRE = regexp.MustCompile(`(?is)\n{2,}(?:#{1,6}\s*|[*_]{0,2})?(sources?|references?|citations?|further reading)(?:[*_]{0,2})\s*:?\s*\n`)
 )
 
@@ -43,10 +41,6 @@ type (
 		Name        string
 		Usage       string
 		Description string
-	}
-	renderedCodeBlock struct {
-		Placeholder string
-		Rendered    string
 	}
 	searchCompleteMsg struct {
 		RequestID int
@@ -73,7 +67,7 @@ type (
 		Err       error
 	}
 	renderFrameMsg struct{}
-	startQueryMsg struct {
+	startQueryMsg  struct {
 		Query    string
 		FollowUp bool
 	}
@@ -124,7 +118,6 @@ type model struct {
 	spinner     spinner.Model
 	statusBar   ui.StatusBarModel
 	styles      ui.Styles
-	renderer    *glamour.TermRenderer
 
 	searchProvider searchpkg.SearchProvider
 	llmProvider    llmpkg.LLMProvider
@@ -1192,33 +1185,12 @@ func (m *model) applyLayout() {
 }
 
 func (m *model) initRenderer() {
-	if m.summaryW <= 0 {
-		return
-	}
-	key := fmt.Sprintf("%d|%s", m.viewport.Width, m.styles.Name)
-	if m.renderer != nil && m.rendererKey == key {
-		return
-	}
-	m.rendererKey = key
-
-	renderer, err := glamour.NewTermRenderer(
-		glamour.WithWordWrap(max(1, m.viewport.Width-2)),
-		glamour.WithStylesFromJSONBytes(m.styles.GlamourJSON()),
-		glamour.WithPreservedNewLines(),
-		glamour.WithEmoji(),
-	)
-	if err == nil {
-		m.renderer = renderer
-	}
+	m.rendererKey = fmt.Sprintf("%d|%s", m.viewport.Width, m.styles.Name)
 }
 
 func (m *model) refreshViewport(forceBottom bool) {
 	m.renderDirty = false
 	m.output = strings.TrimSpace(m.currentViewportMarkdown())
-
-	if m.renderer == nil {
-		m.initRenderer()
-	}
 
 	rendered := m.renderMarkdown(m.output)
 	if strings.TrimSpace(rendered) == "" {
@@ -2314,18 +2286,9 @@ func (m *model) sessionSummaryForConfig(cfg Config) string {
 }
 
 func extractCodeBlocks(markdown string) []CodeBlock {
-	matches := codeFenceRE.FindAllStringSubmatch(markdown, -1)
-	blocks := make([]CodeBlock, 0, len(matches))
-	for _, match := range matches {
-		language := strings.TrimSpace(match[1])
-		content := strings.TrimSpace(match[2])
-		if content == "" {
-			continue
-		}
-		blocks = append(blocks, CodeBlock{
-			Language: language,
-			Content:  content,
-		})
+	var blocks []CodeBlock
+	for _, block := range ui.ExtractCodeBlocks(markdown) {
+		blocks = append(blocks, CodeBlock{Language: block.Language, Content: block.Content})
 	}
 	return blocks
 }
@@ -2338,7 +2301,7 @@ func lineCount(text string) int {
 }
 
 func stripANSI(text string) string {
-	return ansiRE.ReplaceAllString(text, "")
+	return ansi.Strip(text)
 }
 
 func prepareMarkdownForRender(markdown string) string {
@@ -2352,55 +2315,7 @@ func (m *model) renderMarkdown(markdown string) string {
 }
 
 func (m *model) renderBlock(markdown string) string {
-	prepared, blocks := m.injectCodeBlockPlaceholders(markdown)
-	rendered := prepared
-	if m.renderer != nil && strings.TrimSpace(prepared) != "" {
-		if out, err := m.renderer.Render(prepared); err == nil {
-			rendered = out
-		}
-	}
-
-	for _, block := range blocks {
-		rendered = strings.ReplaceAll(rendered, block.Placeholder, block.Rendered)
-	}
-	return rendered
-}
-
-func (m *model) injectCodeBlockPlaceholders(markdown string) (string, []renderedCodeBlock) {
-	index := 0
-	blocks := make([]renderedCodeBlock, 0)
-
-	replaced := codeFenceRE.ReplaceAllStringFunc(markdown, func(match string) string {
-		parts := codeFenceRE.FindStringSubmatch(match)
-		if len(parts) < 3 {
-			return match
-		}
-
-		language := normalizeCodeLanguage(parts[1])
-		content := strings.TrimRight(parts[2], "\n")
-		placeholder := fmt.Sprintf("SEEKCODEBLOCK%03dTOKEN", index)
-		index++
-
-		blocks = append(blocks, renderedCodeBlock{
-			Placeholder: placeholder,
-			Rendered:    ui.RenderCodeBlock(m.styles, max(1, m.viewport.Width-2), language, content),
-		})
-
-		return "\n" + placeholder + "\n"
-	})
-
-	return replaced, blocks
-}
-
-func normalizeCodeLanguage(language string) string {
-	switch strings.TrimSpace(strings.ToLower(language)) {
-	case "", "plain", "plaintext":
-		return "text"
-	case "ascii", "diagram":
-		return "diagram"
-	default:
-		return strings.TrimSpace(language)
-	}
+	return ui.RenderMarkdown(m.styles.Markdown, max(1, m.viewport.Width), markdown)
 }
 
 func sanitizeAssistantResponse(response string) string {
@@ -2632,7 +2547,6 @@ func (m *model) applyThemeStyles() {
 		}
 	}
 
-	m.renderer = nil
 	m.initRenderer()
 }
 

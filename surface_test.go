@@ -114,7 +114,7 @@ func TestSurfaceSlashCommandsStayKnown(t *testing.T) {
 		"/results 5", "/toggle", "/context", "/history q", "/recent", "/stats",
 		"/clear-history", "/copy", "/show", "/status", "/help", "/exit", "/quit",
 	} {
-		m := NewModel(DefaultConfig(), "", &fakeSearchProvider{}, &fakeLLMProvider{name: "fake/m"})
+		m := NewModelWithOptions(DefaultConfig(), "", &fakeSearchProvider{}, &fakeLLMProvider{name: "fake/m"}, ModelOptions{})
 		m.width, m.height = 100, 30
 		m.runSlashCommand(command)
 		if strings.Contains(strings.ToLower(m.flashText), "unknown command") {

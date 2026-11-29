@@ -1,38 +1,5 @@
 package main
 
-type AppState int
-
-const (
-	StateLoading AppState = iota
-	StateViewing
-	StateSources
-	StateInput
-	StateSearchInput
-	StateCodeSelect
-	StateResumePicker
-)
-
-func (s AppState) String() string {
-	switch s {
-	case StateLoading:
-		return "loading"
-	case StateViewing:
-		return "viewing"
-	case StateSources:
-		return "sources"
-	case StateInput:
-		return "input"
-	case StateSearchInput:
-		return "search"
-	case StateCodeSelect:
-		return "code-select"
-	case StateResumePicker:
-		return "resume-picker"
-	default:
-		return "unknown"
-	}
-}
-
 type Source struct {
 	Title  string
 	URL    string

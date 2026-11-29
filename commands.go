@@ -354,7 +354,7 @@ func (m *model) applySessionConfig(cfg Config, message string, persist func(*Con
 	}
 	modelChanged := llmProvider.Name() != m.llmProvider.Name()
 	m.config = cfg
-	m.searchProvider, m.llmProvider = searchProvider, llmProvider
+	m.llmProvider = llmProvider
 	m.orchestrator = NewOrchestrator(searchProvider, llmProvider, cfg.MaxResults, cfg.OutputFormat, m.projectContext)
 	if modelChanged {
 		m.models = nil
@@ -577,7 +577,7 @@ func (m *model) computeSuggestions() (suggestMode, string, []suggestion) {
 		return suggestNone, "", nil
 	}
 	if !m.localFilesLoaded {
-		m.localFiles, m.localFilesErr = listLocalFiles(m.workingDir)
+		m.localFiles, _ = listLocalFiles(m.workingDir)
 		m.localFilesLoaded = true
 	}
 	prefix := strings.ToLower(filepath.ToSlash(strings.TrimSpace(completion.Prefix)))

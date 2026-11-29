@@ -138,10 +138,9 @@ type model struct {
 	spinner spinner.Model
 	reader  scroller
 
-	searchProvider searchpkg.SearchProvider
-	llmProvider    llmpkg.LLMProvider
-	orchestrator   *Orchestrator
-	historyStore   *historypkg.HistoryStore
+	llmProvider  llmpkg.LLMProvider
+	orchestrator *Orchestrator
+	historyStore *historypkg.HistoryStore
 
 	turns      []Turn
 	printed    []printState
@@ -185,23 +184,17 @@ type model struct {
 	suggest          suggestState
 	localFiles       []string
 	localFilesLoaded bool
-	localFilesErr    error
 	models           []llmpkg.ModelInfo
 	modelsLoading    bool
 
-	flashText       string
-	flashKind       string
-	flashSeq        int
-	updateAvailable string
-	printOnExit     bool
+	flashText   string
+	flashKind   string
+	flashSeq    int
+	printOnExit bool
 
 	workingDir             string
 	projectContext         *projectctx.ProjectContext
 	detectedProjectContext *projectctx.ProjectContext
-}
-
-func NewModel(cfg Config, initialQuery string, searchProvider searchpkg.SearchProvider, llmProvider llmpkg.LLMProvider) *model {
-	return NewModelWithOptions(cfg, initialQuery, searchProvider, llmProvider, ModelOptions{})
 }
 
 func NewModelWithOptions(cfg Config, initialQuery string, searchProvider searchpkg.SearchProvider, llmProvider llmpkg.LLMProvider, options ModelOptions) *model {
@@ -218,7 +211,6 @@ func NewModelWithOptions(cfg Config, initialQuery string, searchProvider searchp
 		input:                  newTextInput("› ", "Ask anything"),
 		find:                   newTextInput("/ ", "Find in answer"),
 		spinner:                spin,
-		searchProvider:         searchProvider,
 		llmProvider:            llmProvider,
 		orchestrator:           NewOrchestrator(searchProvider, llmProvider, cfg.MaxResults, cfg.OutputFormat, projectContext),
 		historyStore:           options.HistoryStore,
@@ -322,7 +314,6 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case releaseCheckMsg:
 		if latest := strings.TrimSpace(msg.Latest); latest != "" && msg.Err == nil {
-			m.updateAvailable = latest
 			return m, m.flashFor("seek "+latest+" is out. Run seek --update", "warning", updateFlashDelay)
 		}
 		return m, nil

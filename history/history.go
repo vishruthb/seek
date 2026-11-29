@@ -150,11 +150,7 @@ func (h *HistoryStore) Search(query string, maxResults int) ([]SearchRecord, err
 	}
 
 	ftsQuery := buildFTSQuery(query)
-	rows, err := h.db.Query(`
-		SELECT
-			s.id, s.query, s.response, s.sources, s.project_dir, s.project_stack,
-			s.llm_backend, s.output_format, s.search_ms, s.llm_ms, s.total_ms,
-			s.is_followup, s.parent_id, s.created_at
+	rows, err := h.db.Query(`SELECT`+recordColumns+`
 		FROM searches AS s
 		JOIN searches_fts ON searches_fts.rowid = s.id
 		WHERE searches_fts MATCH ?
@@ -171,6 +167,12 @@ func (h *HistoryStore) Search(query string, maxResults int) ([]SearchRecord, err
 	return scanRecords(rows)
 }
 
+const recordColumns = `
+	s.id, s.query, s.response, s.sources, s.project_dir, s.project_stack,
+	s.llm_backend, s.output_format, s.search_ms, s.llm_ms, s.total_ms,
+	s.is_followup, s.parent_id, s.created_at`
+
+// Recent returns the n newest records, optionally only for projectDir.
 func (h *HistoryStore) Recent(n int, projectDir string) ([]SearchRecord, error) {
 	if h == nil || h.db == nil {
 		return nil, errors.New("history store is not initialized")
@@ -178,40 +180,21 @@ func (h *HistoryStore) Recent(n int, projectDir string) ([]SearchRecord, error) 
 	if n <= 0 {
 		n = 10
 	}
-
 	projectDir = strings.TrimSpace(projectDir)
-	var (
-		rows *sql.Rows
-		err  error
-	)
-	if projectDir == "" {
-		rows, err = h.db.Query(`
-			SELECT
-				id, query, response, sources, project_dir, project_stack,
-				llm_backend, output_format, search_ms, llm_ms, total_ms,
-				is_followup, parent_id, created_at
-			FROM searches
-			ORDER BY created_at DESC, id DESC
-			LIMIT ?`, n)
-	} else {
-		rows, err = h.db.Query(`
-			SELECT
-				id, query, response, sources, project_dir, project_stack,
-				llm_backend, output_format, search_ms, llm_ms, total_ms,
-				is_followup, parent_id, created_at
-			FROM searches
-			WHERE project_dir = ?
-			ORDER BY created_at DESC, id DESC
-			LIMIT ?`, projectDir, n)
-	}
+	rows, err := h.db.Query(`SELECT`+recordColumns+`
+		FROM searches AS s
+		WHERE ? = '' OR s.project_dir = ?
+		ORDER BY s.created_at DESC, s.id DESC
+		LIMIT ?`, projectDir, projectDir, n)
 	if err != nil {
 		return nil, fmt.Errorf("query recent history: %w", err)
 	}
 	defer rows.Close()
-
 	return scanRecords(rows)
 }
 
+// ResumeCandidates returns the newest thread leaves: records no other
+// record continues.
 func (h *HistoryStore) ResumeCandidates(n int, projectDir string) ([]SearchRecord, error) {
 	if h == nil || h.db == nil {
 		return nil, errors.New("history store is not initialized")
@@ -219,43 +202,17 @@ func (h *HistoryStore) ResumeCandidates(n int, projectDir string) ([]SearchRecor
 	if n <= 0 {
 		n = 100
 	}
-
 	projectDir = strings.TrimSpace(projectDir)
-	var (
-		rows *sql.Rows
-		err  error
-	)
-	if projectDir == "" {
-		rows, err = h.db.Query(`
-			SELECT
-				s.id, s.query, s.response, s.sources, s.project_dir, s.project_stack,
-				s.llm_backend, s.output_format, s.search_ms, s.llm_ms, s.total_ms,
-				s.is_followup, s.parent_id, s.created_at
-			FROM searches AS s
-			WHERE NOT EXISTS (
-				SELECT 1 FROM searches AS child WHERE child.parent_id = s.id
-			)
-			ORDER BY s.created_at DESC, s.id DESC
-			LIMIT ?`, n)
-	} else {
-		rows, err = h.db.Query(`
-			SELECT
-				s.id, s.query, s.response, s.sources, s.project_dir, s.project_stack,
-				s.llm_backend, s.output_format, s.search_ms, s.llm_ms, s.total_ms,
-				s.is_followup, s.parent_id, s.created_at
-			FROM searches AS s
-			WHERE s.project_dir = ?
-			  AND NOT EXISTS (
-				SELECT 1 FROM searches AS child WHERE child.parent_id = s.id
-			  )
-			ORDER BY s.created_at DESC, s.id DESC
-			LIMIT ?`, projectDir, n)
-	}
+	rows, err := h.db.Query(`SELECT`+recordColumns+`
+		FROM searches AS s
+		WHERE (? = '' OR s.project_dir = ?)
+		  AND NOT EXISTS (SELECT 1 FROM searches AS child WHERE child.parent_id = s.id)
+		ORDER BY s.created_at DESC, s.id DESC
+		LIMIT ?`, projectDir, projectDir, n)
 	if err != nil {
 		return nil, fmt.Errorf("query resume candidates: %w", err)
 	}
 	defer rows.Close()
-
 	return scanRecords(rows)
 }
 
@@ -264,13 +221,9 @@ func (h *HistoryStore) Get(id int64) (*SearchRecord, error) {
 		return nil, errors.New("history store is not initialized")
 	}
 
-	row := h.db.QueryRow(`
-		SELECT
-			id, query, response, sources, project_dir, project_stack,
-			llm_backend, output_format, search_ms, llm_ms, total_ms,
-			is_followup, parent_id, created_at
-		FROM searches
-		WHERE id = ?`, id)
+	row := h.db.QueryRow(`SELECT`+recordColumns+`
+		FROM searches AS s
+		WHERE s.id = ?`, id)
 
 	record, err := scanRecord(row)
 	if err != nil {
@@ -391,7 +344,7 @@ func (h *HistoryStore) Close() error {
 func scanRecords(rows *sql.Rows) ([]SearchRecord, error) {
 	records := make([]SearchRecord, 0)
 	for rows.Next() {
-		record, err := scanRecordFromRows(rows)
+		record, err := scanRecord(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -403,7 +356,8 @@ func scanRecords(rows *sql.Rows) ([]SearchRecord, error) {
 	return records, nil
 }
 
-func scanRecord(row *sql.Row) (*SearchRecord, error) {
+// scanRecord reads one row from *sql.Row or *sql.Rows.
+func scanRecord(row interface{ Scan(...any) error }) (*SearchRecord, error) {
 	var (
 		record      SearchRecord
 		sourcesJSON string
@@ -411,22 +365,11 @@ func scanRecord(row *sql.Row) (*SearchRecord, error) {
 		parentID    sql.NullInt64
 		createdAt   string
 	)
-
 	err := row.Scan(
-		&record.ID,
-		&record.Query,
-		&record.Response,
-		&sourcesJSON,
-		&record.ProjectDir,
-		&record.ProjectStack,
-		&record.LLMBackend,
-		&record.OutputFormat,
-		&record.SearchMs,
-		&record.LLMMs,
-		&record.TotalMs,
-		&isFollowUp,
-		&parentID,
-		&createdAt,
+		&record.ID, &record.Query, &record.Response, &sourcesJSON,
+		&record.ProjectDir, &record.ProjectStack, &record.LLMBackend, &record.OutputFormat,
+		&record.SearchMs, &record.LLMMs, &record.TotalMs,
+		&isFollowUp, &parentID, &createdAt,
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -434,41 +377,6 @@ func scanRecord(row *sql.Row) (*SearchRecord, error) {
 		}
 		return nil, fmt.Errorf("scan history record: %w", err)
 	}
-
-	if err := hydrateRecord(&record, sourcesJSON, isFollowUp, parentID, createdAt); err != nil {
-		return nil, err
-	}
-	return &record, nil
-}
-
-func scanRecordFromRows(rows *sql.Rows) (*SearchRecord, error) {
-	var (
-		record      SearchRecord
-		sourcesJSON string
-		isFollowUp  int
-		parentID    sql.NullInt64
-		createdAt   string
-	)
-
-	if err := rows.Scan(
-		&record.ID,
-		&record.Query,
-		&record.Response,
-		&sourcesJSON,
-		&record.ProjectDir,
-		&record.ProjectStack,
-		&record.LLMBackend,
-		&record.OutputFormat,
-		&record.SearchMs,
-		&record.LLMMs,
-		&record.TotalMs,
-		&isFollowUp,
-		&parentID,
-		&createdAt,
-	); err != nil {
-		return nil, fmt.Errorf("scan history row: %w", err)
-	}
-
 	if err := hydrateRecord(&record, sourcesJSON, isFollowUp, parentID, createdAt); err != nil {
 		return nil, err
 	}

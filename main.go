@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -84,9 +85,12 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if err := validateFlagOverrides(backendOverride, depthOverride, formatOverride); err != nil {
+	fail := func(code int, err error) int {
 		fmt.Fprintf(stderr, "seek: %v\n", err)
-		return 2
+		return code
+	}
+	if err := validateFlagOverrides(backendOverride, depthOverride, formatOverride); err != nil {
+		return fail(2, err)
 	}
 	if provider := strings.ToLower(strings.TrimSpace(providerOverride)); provider != "" {
 		if _, ok := llmpkg.LookupPreset(provider); !ok && provider != llmpkg.CustomPreset {
@@ -109,8 +113,7 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 		if err := runSelfUpdate(stdout, stderr); err != nil {
-			fmt.Fprintf(stderr, "seek: %v\n", err)
-			return 1
+			return fail(1, err)
 		}
 		return 0
 	}
@@ -173,13 +176,11 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 		if historyStore == nil {
-			fmt.Fprintln(stderr, "seek: history is unavailable")
-			return 1
+			return fail(1, errHistoryUnavailable)
 		}
 		deleted, err := historyStore.Clear()
 		if err != nil {
-			fmt.Fprintf(stderr, "seek: %v\n", err)
-			return 1
+			return fail(1, err)
 		}
 		label := "entries"
 		if deleted == 1 {
@@ -190,13 +191,11 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	}
 	if showRecent {
 		if historyStore == nil {
-			fmt.Fprintln(stderr, "seek: history is unavailable")
-			return 1
+			return fail(1, errHistoryUnavailable)
 		}
 		limit, remaining, err := parseRecentLimit(extraArgs)
 		if err != nil {
-			fmt.Fprintf(stderr, "seek: %v\n", err)
-			return 2
+			return fail(2, err)
 		}
 		if len(remaining) > 0 {
 			fmt.Fprintf(stderr, "seek: unexpected args: %s\n", strings.Join(remaining, " "))
@@ -204,8 +203,7 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 		}
 		records, err := historyStore.Recent(limit, normalizeProjectFilter(cwd, projectFilter))
 		if err != nil {
-			fmt.Fprintf(stderr, "seek: %v\n", err)
-			return 1
+			return fail(1, err)
 		}
 		fmt.Fprint(stdout, historyRecordsTable(records))
 		if len(records) > 0 {
@@ -215,13 +213,11 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	}
 	if strings.TrimSpace(historyQuery) != "" {
 		if historyStore == nil {
-			fmt.Fprintln(stderr, "seek: history is unavailable")
-			return 1
+			return fail(1, errHistoryUnavailable)
 		}
 		records, err := historyStore.Search(historyQuery, 10)
 		if err != nil {
-			fmt.Fprintf(stderr, "seek: %v\n", err)
-			return 1
+			return fail(1, err)
 		}
 		fmt.Fprint(stdout, historyRecordsTable(records))
 		if len(records) > 0 {
@@ -231,13 +227,11 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	}
 	if showStats {
 		if historyStore == nil {
-			fmt.Fprintln(stderr, "seek: history is unavailable")
-			return 1
+			return fail(1, errHistoryUnavailable)
 		}
 		stats, err := historyStore.Stats()
 		if err != nil {
-			fmt.Fprintf(stderr, "seek: %v\n", err)
-			return 1
+			return fail(1, err)
 		}
 		fmt.Fprint(stdout, historyStatsTable(stats))
 		return 0
@@ -248,13 +242,11 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	var resumePicker []historypkg.SearchRecord
 	if resumeHistory {
 		if historyStore == nil {
-			fmt.Fprintln(stderr, "seek: history is unavailable")
-			return 1
+			return fail(1, errHistoryUnavailable)
 		}
 		resumeID, remaining, err := parseResumeArgs(extraArgs)
 		if err != nil {
-			fmt.Fprintf(stderr, "seek: %v\n", err)
-			return 2
+			return fail(2, err)
 		}
 		if len(remaining) > 0 {
 			fmt.Fprintf(stderr, "seek: unexpected args: %s\n", strings.Join(remaining, " "))
@@ -263,15 +255,13 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 		if resumeID > 0 {
 			records, err := loadResumeRecords(historyStore, resumeID)
 			if err != nil {
-				fmt.Fprintf(stderr, "seek: %v\n", err)
-				return 1
+				return fail(1, err)
 			}
 			resumeRecords = records
 		} else {
 			records, err := loadResumeCandidates(historyStore, normalizeProjectFilter(cwd, projectFilter))
 			if err != nil {
-				fmt.Fprintf(stderr, "seek: %v\n", err)
-				return 1
+				return fail(1, err)
 			}
 			resumePicker = records
 		}
@@ -282,8 +272,7 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	}
 	if openID > 0 {
 		if historyStore == nil {
-			fmt.Fprintln(stderr, "seek: history is unavailable")
-			return 1
+			return fail(1, errHistoryUnavailable)
 		}
 		record, err := historyStore.Get(openID)
 		if err != nil {
@@ -297,8 +286,7 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	searchProvider, llmProvider, err := initProviders(cfg)
 	if err != nil {
 		if openRecord == nil && len(resumeRecords) == 0 && resumePicker == nil {
-			fmt.Fprintf(stderr, "seek: %v\n", err)
-			return 1
+			return fail(1, err)
 		}
 		searchProvider = unavailableSearchProvider{err: err}
 		llmProvider = unavailableLLMProvider{err: err}
@@ -310,8 +298,7 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	if useLastError {
 		_, raw, err := readLastErrorOutput(context.Background())
 		if err != nil {
-			fmt.Fprintf(stderr, "seek: %v\n", err)
-			return 1
+			return fail(1, err)
 		}
 		input := preparePipedInput(raw, query)
 		pipedInput = &input
@@ -365,8 +352,7 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	}
 	finalModel, err := tea.NewProgram(m, programOptions...).Run()
 	if err != nil {
-		fmt.Fprintf(stderr, "seek: %v\n", err)
-		return 1
+		return fail(1, err)
 	}
 	if app, ok := finalModel.(*model); ok {
 		if output := app.FinalOutput(); strings.TrimSpace(output) != "" {
@@ -375,6 +361,8 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	}
 	return 0
 }
+
+var errHistoryUnavailable = errors.New("history is unavailable")
 
 // preconnect opens connections to the search and model hosts in the
 // background so the first query skips DNS, TCP and TLS setup.

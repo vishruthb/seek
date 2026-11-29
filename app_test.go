@@ -491,7 +491,7 @@ func TestOlderFlashTimerDoesNotClearNewerFlash(t *testing.T) {
 func TestReleaseNoticeFlashes(t *testing.T) {
 	m := newTestModel(t, DefaultConfig(), &fakeSearchProvider{}, &fakeLLMProvider{name: "x"}, ModelOptions{})
 	m.Update(releaseCheckMsg{Latest: "v9.9.9"})
-	if m.updateAvailable != "v9.9.9" || !strings.Contains(m.flashText, "seek --update") {
+	if !strings.Contains(m.flashText, "v9.9.9") || !strings.Contains(m.flashText, "seek --update") {
 		t.Fatalf("expected update notice, got %q", m.flashText)
 	}
 }

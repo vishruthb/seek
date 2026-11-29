@@ -17,7 +17,7 @@ func answerOfSize(bytes int) string {
 // Tea would: View after every message, and one render frame per
 // tokensPerFrame tokens. It returns the CPU time per token.
 func streamCost(t testing.TB, cfg Config, answer string, tokensPerFrame int) time.Duration {
-	m := NewModel(cfg, "", &fakeSearchProvider{}, &fakeLLMProvider{name: "x"})
+	m := NewModelWithOptions(cfg, "", &fakeSearchProvider{}, &fakeLLMProvider{name: "x"}, ModelOptions{})
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	m.startTurn(Turn{Query: "q"}, false)
 	m.phase = phaseReading

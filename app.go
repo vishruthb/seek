@@ -210,9 +210,9 @@ func NewModelWithOptions(cfg Config, initialQuery string, searchProvider searchp
 	spin.Style = styles.Spinner
 
 	follow := ui.NewFollowUpInput(styles)
-	follow.Placeholder = "start typing... use / for commands or @[file]"
+	follow.Placeholder = "Ask a question"
 	searchInput := ui.NewSearchInput(styles)
-	searchInput.Placeholder = "search within the summary"
+	searchInput.Placeholder = "search within the answer"
 
 	projectContext := cloneProjectContext(options.ProjectContext)
 	detectedContext := cloneProjectContext(options.ProjectContext)
@@ -450,7 +450,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.updateAvailable = strings.TrimSpace(msg.Latest)
-		return m, m.flashFor("Update available: "+m.updateAvailable+" · run `seek --update`", "warning", 8*time.Second)
+		return m, m.flashFor("Update available: "+m.updateAvailable+". Run `seek --update`.", "warning", 8*time.Second)
 
 	case timingClearMsg:
 		if msg.Seq == m.timingSeq {
@@ -817,7 +817,7 @@ func (m *model) handleViewingKeys(msg tea.KeyMsg) tea.Cmd {
 		if strings.TrimSpace(m.output) == "" {
 			return m.flash("Nothing to copy yet", "warning")
 		}
-		return copyTextCmd(m.output, "summary", lineCount(m.output))
+		return copyTextCmd(m.output, "answer", lineCount(m.output))
 	case "Y":
 		return m.handleCodeYank()
 	case "e":
@@ -849,9 +849,9 @@ func (m *model) handleViewingKeys(msg tea.KeyMsg) tea.Cmd {
 	case "p":
 		m.printOnExit = !m.printOnExit
 		if m.printOnExit {
-			return m.flash("Print summary on exit enabled", "success")
+			return m.flash("Print answer on exit enabled", "success")
 		}
-		return m.flash("Print summary on exit disabled", "warning")
+		return m.flash("Print answer on exit disabled", "warning")
 	case "r":
 		if m.currentTurn >= 0 && m.turns[m.currentTurn].Error != "" {
 			return m.retryCurrentTurn()
@@ -1218,7 +1218,7 @@ func (m *model) refreshViewport(forceBottom bool) {
 
 	rendered := m.renderMarkdown(m.output)
 	if strings.TrimSpace(rendered) == "" {
-		rendered = "Press `f` to start a search."
+		rendered = "Press `f` to ask a question."
 	}
 
 	m.baseRendered = strings.TrimRight(rendered, "\n")
@@ -1579,7 +1579,7 @@ func (m *model) summaryView() string {
 	if m.currentTurn >= 0 && strings.TrimSpace(m.turns[m.currentTurn].Response) == "" {
 		switch {
 		case m.searching:
-			return m.wrapSummary(ui.RenderPlaceholder(m.styles, summaryWidth, summaryHeight, m.spinner.View()+" Searching the web..."))
+			return m.wrapSummary(ui.RenderPlaceholder(m.styles, summaryWidth, summaryHeight, m.spinner.View()+" Searching..."))
 		case m.waitingFirstToken:
 			return m.wrapSummary(ui.RenderPlaceholder(m.styles, summaryWidth, summaryHeight, m.spinner.View()+" Reading sources..."))
 		}
@@ -1631,7 +1631,7 @@ func (m *model) statusHints() string {
 	case StateLoading:
 		return "q quit"
 	case StateSources:
-		return "j/k navigate  o open  y yank  Tab summary  q quit"
+		return "j/k navigate  o open  y yank  Tab answer  q quit"
 	case StateCodeSelect:
 		return "1-9 choose  j/k navigate  Enter yank  Esc cancel"
 	case StateResumePicker:
@@ -1741,10 +1741,10 @@ func (m *model) renderResumePicker() string {
 	height := max(1, m.viewport.Height)
 	innerWidth := max(1, width-2)
 
-	lines := []string{m.styles.HorizontalRule(innerWidth, "Resume Saved Chats")}
+	lines := []string{m.styles.HorizontalRule(innerWidth, "Resume saved chats")}
 	if len(m.resumeCandidates) == 0 {
 		lines = append(lines, "")
-		lines = append(lines, m.styles.Dimmed.Width(innerWidth).Render("No saved chats yet. Run a search first, then resume it later."))
+		lines = append(lines, m.styles.Dimmed.Width(innerWidth).Render("No saved chats yet. Ask a question first."))
 		return lipgloss.NewStyle().Width(width).Height(height).Render(strings.Join(lines, "\n"))
 	}
 
@@ -1819,7 +1819,7 @@ func friendlyError(err error, cfg Config) string {
 			if searchErr.RetryAfter > 0 {
 				return safe(fmt.Sprintf("Tavily rate limited the request. Retry in %s.", searchErr.RetryAfter.Round(time.Second)))
 			}
-			return safe("Tavily rate limited the request. Press `r` to retry.")
+			return safe("Tavily rate limited the request.")
 		}
 	}
 
@@ -1835,7 +1835,7 @@ func friendlyError(err error, cfg Config) string {
 			if llmErr.RetryAfter > 0 {
 				return safe(fmt.Sprintf("%s rate limited the request. Retry in %s.", llmErr.Provider, llmErr.RetryAfter.Round(time.Second)))
 			}
-			return safe(fmt.Sprintf("%s rate limited the request. Press `r` to retry.", llmErr.Provider))
+			return safe(fmt.Sprintf("%s rate limited the request.", llmErr.Provider))
 		}
 	}
 
@@ -1898,7 +1898,7 @@ func (m *model) isPlainStartupState() bool {
 
 func (m *model) startupNotice() string {
 	if strings.TrimSpace(m.updateAvailable) != "" {
-		return "Update available: " + strings.TrimSpace(m.updateAvailable) + " · run seek --update"
+		return "Update available: " + strings.TrimSpace(m.updateAvailable) + ". Run `seek --update`."
 	}
 	return ""
 }
@@ -1979,7 +1979,7 @@ func (m *model) executeSlashCommand(raw string) tea.Cmd {
 			return m.failSlashCommand("Usage: /engine excerpts|classic")
 		}
 		if value == "excerpts" && m.engine == nil {
-			return m.failSlashCommand("The corpus is not available in this session")
+			return m.failSlashCommand("The library is not available in this session")
 		}
 		cfg := m.config
 		cfg.Engine = value
@@ -1996,7 +1996,7 @@ func (m *model) executeSlashCommand(raw string) tea.Cmd {
 			return m.failSlashCommand("Usage: /pull <url|hn:id>")
 		}
 		if m.engine == nil {
-			return m.failSlashCommand("The corpus is not available in this session")
+			return m.failSlashCommand("The library is not available in this session")
 		}
 		m.setFollowInputValue("")
 		m.applyLayout()
@@ -2004,7 +2004,7 @@ func (m *model) executeSlashCommand(raw string) tea.Cmd {
 		return tea.Batch(m.followInput.Focus(), m.flashFor("Pulling "+sanitizeInlineText(args[0])+"...", "success", 60*time.Second), m.pullCmd(args[0]))
 	case "corpus":
 		if m.engine == nil {
-			return m.failSlashCommand("The corpus is not available in this session")
+			return m.failSlashCommand("The library is not available in this session")
 		}
 		return m.showOverlay(corpusMarkdown(m.engine.Store, m.engine))
 	case "show", "status":
@@ -2040,7 +2040,7 @@ func (m *model) executeSlashCommand(raw string) tea.Cmd {
 		if err != nil {
 			return m.failSlashCommand("History search failed: " + err.Error())
 		}
-		return m.showOverlay(historyRecordsMarkdown("History Search", records))
+		return m.showOverlay(historyRecordsMarkdown("History search", records))
 	case "recent":
 		if m.historyStore == nil {
 			return m.failSlashCommand("History is not available for this session")
@@ -2059,7 +2059,7 @@ func (m *model) executeSlashCommand(raw string) tea.Cmd {
 		if err != nil {
 			return m.failSlashCommand("Recent history failed: " + err.Error())
 		}
-		return m.showOverlay(historyRecordsMarkdown("Recent Searches", records))
+		return m.showOverlay(historyRecordsMarkdown("Recent searches", records))
 	case "stats":
 		if len(args) != 0 {
 			return m.failSlashCommand("Usage: /stats")
@@ -2114,7 +2114,7 @@ func (m *model) executeSlashCommand(raw string) tea.Cmd {
 		}
 		cfg := m.config
 		cfg.OutputFormat = value
-		return m.applySessionConfigAndSave(cfg, "Output format set to "+value)
+		return m.applySessionConfigAndSave(cfg, "Mode set to "+value)
 	case "model":
 		if len(args) == 0 {
 			return m.failSlashCommand("Usage: /model <name>")
@@ -2271,7 +2271,7 @@ func (m *model) applySessionConfigInternal(cfg Config, successText string, persi
 		return m.failSlashCommand(err.Error())
 	}
 
-	message := successText + " · " + m.sessionSummaryForConfig(cfg)
+	message := successText
 	kind := "success"
 	if persist {
 		if err := writeConfigFile(ConfigPath(), cfg); err != nil {
@@ -2341,23 +2341,6 @@ func (m *model) clearTurnHistoryIDs() {
 
 func (m *model) failSlashCommand(text string) tea.Cmd {
 	return tea.Batch(m.followInput.Focus(), m.flash(text, "error"))
-}
-
-func (m *model) sessionSummary() string {
-	return m.sessionSummaryForConfig(m.config)
-}
-
-func (m *model) sessionSummaryForConfig(cfg Config) string {
-	return fmt.Sprintf(
-		"backend=%s model=%s mode=%s theme=%s depth=%s results=%d context=%s",
-		cfg.LLMBackend,
-		activeModel(cfg),
-		cfg.OutputFormat,
-		themeStatusLine(cfg.Theme),
-		cfg.SearchDepth,
-		cfg.MaxResults,
-		fallbackString(m.projectStackLabel(), "off"),
-	)
 }
 
 func extractCodeBlocks(markdown string) []CodeBlock {
@@ -2580,26 +2563,26 @@ func (m *model) filteredSlashCommands(prefix string) []slashCommandSpec {
 	query := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(prefix, "/")))
 	all := []slashCommandSpec{
 		{Name: "new", Usage: "/new", Description: "start a fresh chat"},
-		{Name: "resume", Usage: "/resume [id]", Description: "resume a saved history thread"},
+		{Name: "resume", Usage: "/resume [id]", Description: "resume a saved chat"},
 		{Name: "backend", Usage: "/backend <ollama|openai>", Description: "switch the active LLM backend for this session"},
-		{Name: "mode", Usage: "/mode <concise|learning|explanatory|oneliner>", Description: "change the answer style without restarting"},
+		{Name: "mode", Usage: "/mode <concise|learning|explanatory|oneliner>", Description: "change the answer style"},
 		{Name: "model", Usage: "/model <name>", Description: "set the model for the active backend"},
 		{Name: "depth", Usage: "/depth <basic|advanced>", Description: "change Tavily search depth"},
 		{Name: "results", Usage: "/results <n>", Description: "set how many Tavily results to inject into context"},
 		{Name: "web", Usage: "/web <auto|always|never>", Description: "choose when seek reads the web while answering"},
-		{Name: "pull", Usage: "/pull <url|hn:id>", Description: "add a page, feed, sitemap or thread to your corpus"},
-		{Name: "corpus", Usage: "/corpus", Description: "show what your corpus holds"},
+		{Name: "pull", Usage: "/pull <url|hn:id>", Description: "add a page, feed, sitemap or thread to your library"},
+		{Name: "corpus", Usage: "/corpus", Description: "show what your library holds"},
 		{Name: "engine", Usage: "/engine <excerpts|classic>", Description: "answer with verbatim excerpts or a written summary"},
 		{Name: "verify", Usage: "/verify <on|off>", Description: "check each composed answer against its sources"},
 		{Name: "toggle", Usage: "/toggle", Description: "switch between light and dark themes and save it"},
 		{Name: "context", Usage: "/context [on|off]", Description: "show or toggle detected project context"},
-		{Name: "history", Usage: "/history <query>", Description: "search saved local history from previous queries"},
+		{Name: "history", Usage: "/history <query>", Description: "search saved local history"},
 		{Name: "recent", Usage: "/recent [count]", Description: "show the most recent saved searches"},
 		{Name: "stats", Usage: "/stats", Description: "show aggregate search history stats"},
 		{Name: "clear-history", Usage: "/clear-history", Description: "delete all saved local history entries"},
 		{Name: "copy", Usage: "/copy", Description: "copy the full chat history including follow-ups"},
 		{Name: "show", Usage: "/show", Description: "show the active session configuration"},
-		{Name: "exit", Usage: "/exit", Description: "gracefully exit seek"},
+		{Name: "exit", Usage: "/exit", Description: "exit seek"},
 	}
 
 	if query == "" {
@@ -2648,7 +2631,7 @@ func (m *model) toggleThemePreference() tea.Cmd {
 	} else {
 		message += " and saved"
 	}
-	return tea.Batch(m.followInput.Focus(), m.flash(message+" · "+m.sessionSummary(), kind))
+	return tea.Batch(m.followInput.Focus(), m.flash(message, kind))
 }
 
 func (m *model) applyThemeStyles() {

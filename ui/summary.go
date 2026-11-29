@@ -59,7 +59,7 @@ func RenderSplash(styles Styles, width, height int, mode string, provider string
 		lines = append(lines, "")
 		spareLines--
 	}
-	lines = append(lines, styles.SplashTagline.Width(width).Align(lipgloss.Left).Render("your stack, your llm, your terminal."))
+	lines = append(lines, styles.SplashTagline.Width(width).Align(lipgloss.Left).Render("Answers made from other people's writing."))
 	if spareLines > 0 {
 		lines = append(lines, "")
 		spareLines--
@@ -72,7 +72,7 @@ func RenderSplash(styles Styles, width, height int, mode string, provider string
 	if spareLines > 0 {
 		lines = append(lines, "")
 	}
-	hint := styles.SplashHint.Width(width).Align(lipgloss.Left).Render("Start typing below or use /")
+	hint := styles.SplashHint.Width(width).Align(lipgloss.Left).Render("/ for commands, @[file] to attach a file")
 	if strings.TrimSpace(notice) != "" {
 		hint = styles.WarningText.Width(width).Align(lipgloss.Left).Render(truncateWidth(strings.TrimSpace(notice), width))
 	}
@@ -103,7 +103,7 @@ func RenderCodeSelection(styles Styles, width, height int, previews []CodePrevie
 		return ""
 	}
 
-	lines := []string{styles.HorizontalRule(width, "Code Blocks")}
+	lines := []string{styles.HorizontalRule(width, "Code blocks")}
 	for _, preview := range previews {
 		card := styles.CodeCard
 		if preview.Index == selected {
@@ -151,14 +151,14 @@ func RenderComposer(styles Styles, width, height int, state ComposerState) strin
 	}
 
 	innerWidth := max(0, width-4)
-	lines := []string{styles.CodeLabel.Width(innerWidth).Render("start typing...")}
+	lines := []string{styles.CodeLabel.Width(innerWidth).Render("Follow-up")}
 	if strings.TrimSpace(state.LastQuery) != "" {
-		lines = append(lines, styles.ComposerMeta.Width(innerWidth).Render("follow-up context: "+truncate(state.LastQuery, innerWidth-19)))
+		lines = append(lines, styles.ComposerMeta.Width(innerWidth).Render("previous question: "+truncate(state.LastQuery, innerWidth-19)))
 	}
 	if strings.TrimSpace(state.Draft) != "" {
 		lines = append(lines, styles.ComposerMeta.Width(innerWidth).Render("draft: "+truncate(state.Draft, innerWidth-8)))
 	}
-	lines = append(lines, styles.ComposerHint.Width(innerWidth).Render("use / for commands or @[file] to attach local code"))
+	lines = append(lines, styles.ComposerHint.Width(innerWidth).Render("/ for commands, @[file] to attach a file"))
 
 	body := strings.Join(lines, "\n")
 	return fitPanel(styles.ComposerPanel, width, height).Render(body)

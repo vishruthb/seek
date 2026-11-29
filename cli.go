@@ -29,8 +29,8 @@ const subcommandHelp = `seek commands:
   seek ask "question"        print an answer to stdout
   seek search "question"     print the best local passages, no model involved
   seek serve                 run the local engine and web UI
-  seek pull <source>...      add a page, RSS/Atom feed, sitemap or hn:<id> to your corpus
-  seek list                  list the sources in your corpus
+  seek pull <source>...      add a page, RSS/Atom feed, sitemap or hn:<id> to your library
+  seek list                  list the sources in your library
   seek rm <id|url>           remove a source and everything read from it
   seek embed                 embed passages that have no vector yet`
 
@@ -139,7 +139,7 @@ func loadCommandConfig(stderr io.Writer) (Config, bool) {
 func openCorpus(cfg Config, stderr io.Writer) (*corpus.Store, bool) {
 	store, err := corpus.Open(cfg.CorpusDBPath)
 	if err != nil {
-		fmt.Fprintf(stderr, "seek: could not open corpus: %v\n", err)
+		fmt.Fprintf(stderr, "seek: could not open library: %v\n", err)
 		return nil, false
 	}
 	return store, true
@@ -195,7 +195,7 @@ func cmdServe(args []string, stdout, stderr io.Writer) int {
 	} else {
 		fmt.Fprintln(stdout, "  embeddings off (lexical retrieval only)")
 	}
-	fmt.Fprintf(stdout, "  corpus     %s\n", store.Path())
+	fmt.Fprintf(stdout, "  library    %s\n", store.Path())
 	if err := srv.ListenAndServe(ctx, *addr); err != nil {
 		fmt.Fprintf(stderr, "seek: %v\n", err)
 		return 1
@@ -353,7 +353,7 @@ func cmdList(stdout, stderr io.Writer) int {
 		return 1
 	}
 	if len(sources) == 0 {
-		fmt.Fprintln(stdout, "Your corpus is empty. Add a source with `seek pull <url>`, or just ask a question.")
+		fmt.Fprintln(stdout, "Your library is empty. Add a source with `seek pull <url>`, or ask a question.")
 		return 0
 	}
 	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
@@ -477,7 +477,7 @@ func cmdAsk(args []string, stdout, stderr io.Writer) int {
 	if len(result.Answer.Sources) > 0 {
 		fmt.Fprintln(stdout)
 		for _, src := range result.Answer.Sources {
-			fmt.Fprintf(stdout, "[%d] %s — %s\n", src.N, sanitizeInlineText(src.Title), sanitizeURLText(src.URL))
+			fmt.Fprintf(stdout, "[%d] %s  %s\n", src.N, sanitizeInlineText(src.Title), sanitizeURLText(src.URL))
 		}
 	}
 	if result.Retrieval.SemanticErr != "" {
@@ -507,7 +507,7 @@ func cmdSearch(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if len(result.Passages) == 0 {
-		fmt.Fprintln(stdout, "No passages in your corpus match. Try `seek ask` to read the web, or `seek pull <url>`.")
+		fmt.Fprintln(stdout, "No passages in your library match. Try `seek ask` to read the web, or `seek pull <url>`.")
 		return 0
 	}
 	printPassages(stdout, result)

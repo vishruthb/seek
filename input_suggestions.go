@@ -416,8 +416,8 @@ func (m *model) slashArgumentSuggestions(command, prefix string) []inputSuggesti
 		}
 	case "context":
 		options = []option{
-			{value: "on", detail: "enable project context enrichment"},
-			{value: "off", detail: "disable project context enrichment"},
+			{value: "on"},
+			{value: "off"},
 		}
 	}
 

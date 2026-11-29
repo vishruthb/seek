@@ -38,12 +38,12 @@ func fallbackString(value, fallback string) string {
 
 func contextSummaryMarkdown(current, detected *projectctx.ProjectContext) string {
 	if current == nil && detected == nil {
-		return "## Project Context\n\nNo project context detected in the current working directory."
+		return "## Project context\n\nNo project context detected in the current working directory."
 	}
 	if current == nil && detected != nil {
-		return "## Project Context\n\nContext is currently disabled for this session.\n\n" + projectContextDetails("Detected", detected)
+		return "## Project context\n\nContext is disabled for this session.\n\n" + projectContextDetails("Detected", detected)
 	}
-	return "## Project Context\n\n" + projectContextDetails("Active", current)
+	return "## Project context\n\n" + projectContextDetails("Active", current)
 }
 
 func projectContextDetails(prefix string, pc *projectctx.ProjectContext) string {
@@ -115,11 +115,11 @@ func historyRecordsMarkdown(title string, records []historypkg.SearchRecord) str
 
 func historyStatsMarkdown(stats *historypkg.HistoryStats) string {
 	if stats == nil {
-		return "## History Stats\n\nNo history statistics available.\n"
+		return "## History stats\n\nNo history statistics available.\n"
 	}
 
 	return fmt.Sprintf(
-		"## History Stats\n\n- Total searches: %d\n- Unique projects: %d\n- Avg latency: %dms\n- Most searched project: %s\n",
+		"## History stats\n\n- Total searches: %d\n- Unique projects: %d\n- Avg latency: %dms\n- Most searched project: %s\n",
 		stats.TotalSearches,
 		stats.UniqueProjects,
 		stats.AvgTotalMs,
@@ -160,7 +160,7 @@ func historyClearMarkdown(deleted int64) string {
 		label = "entry"
 	}
 	return fmt.Sprintf(
-		"## History Cleared\n\nRemoved %d saved history %s from the local database.\n",
+		"## History cleared\n\nRemoved %d saved history %s from the local database.\n",
 		deleted,
 		label,
 	)

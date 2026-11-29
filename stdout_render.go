@@ -24,6 +24,6 @@ func renderToStdout(w io.Writer, answer string, sources []Source) {
 		if title == "" {
 			title = sanitizeURLText(source.URL)
 		}
-		fmt.Fprintf(w, "  [%d] %s - %s\n", idx+1, title, sanitizeURLText(source.URL))
+		fmt.Fprintf(w, "  [%d] %s  %s\n", idx+1, title, sanitizeURLText(source.URL))
 	}
 }

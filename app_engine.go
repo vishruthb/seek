@@ -46,7 +46,7 @@ func (m *model) usesExcerpts() bool {
 func (m *model) startEngine() tea.Cmd {
 	sub := make(chan tea.Msg, 64)
 	m.streamSub = sub
-	m.stageText = "Searching your corpus"
+	m.stageText = "Searching your library"
 
 	ctx := m.requestCtx
 	requestID := m.requestID
@@ -143,7 +143,7 @@ func (m *model) splashMode() string {
 
 func (m *model) engineStatusMarkdown() string {
 	if m.engine == nil {
-		return "- Engine: classic (corpus unavailable)\n"
+		return "- Engine: classic (library unavailable)\n"
 	}
 	embedding := "off"
 	if m.engine.Embedder != nil {
@@ -153,7 +153,7 @@ func (m *model) engineStatusMarkdown() string {
 	if m.config.Verify {
 		verify = "on"
 	}
-	return fmt.Sprintf("- Engine: %s\n- Web reading: %s\n- Verification: %s\n- Embeddings: %s\n- Corpus: %s\n",
+	return fmt.Sprintf("- Engine: %s\n- Web reading: %s\n- Verification: %s\n- Embeddings: %s\n- Library: %s\n",
 		m.config.Engine, m.config.Web, verify, embedding, m.engine.Store.Path())
 }
 
@@ -188,10 +188,10 @@ func (m *model) pullCmd(ref string) tea.Cmd {
 
 func corpusMarkdown(store *corpus.Store, eng *engine.Engine) string {
 	var b strings.Builder
-	b.WriteString("## Corpus\n\n")
+	b.WriteString("## Library\n\n")
 	stats, err := store.Stats()
 	if err != nil {
-		return b.String() + "Could not read the corpus: " + err.Error()
+		return b.String() + "Could not read the library: " + err.Error()
 	}
 	fmt.Fprintf(&b, "%d passages from %d documents.", stats.Passages, stats.Documents)
 	for model, count := range stats.Embedded {

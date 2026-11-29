@@ -295,7 +295,7 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	var excerptEngine *engine.Engine
 	if cfg.Engine == "excerpts" {
 		if store, err := corpus.Open(cfg.CorpusDBPath); err != nil {
-			fmt.Fprintf(stderr, "warning: could not open corpus database: %v\n", err)
+			fmt.Fprintf(stderr, "warning: could not open library database: %v\n", err)
 		} else {
 			defer store.Close()
 			excerptEngine = newEngine(cfg, store, llmProvider)

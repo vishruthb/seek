@@ -548,7 +548,7 @@ func TestHistorySlashCommandsRenderSavedEntries(t *testing.T) {
 	}
 
 	_ = m.executeSlashCommand("/recent")
-	if !strings.Contains(m.overlayContent, "Recent Searches") {
+	if !strings.Contains(m.overlayContent, "Recent searches") {
 		t.Fatalf("expected recent overlay, got %q", m.overlayContent)
 	}
 }
@@ -658,7 +658,7 @@ func TestResumeSlashCommandWithoutIDShowsPicker(t *testing.T) {
 		t.Fatalf("expected newest resume candidates first, got %#v", m.resumeCandidates)
 	}
 	view := stripANSI(m.summaryView())
-	if !strings.Contains(view, "Resume Saved Chats") || !strings.Contains(view, "second chat") {
+	if !strings.Contains(view, "Resume saved chats") || !strings.Contains(view, "second chat") {
 		t.Fatalf("expected resume picker view, got %q", view)
 	}
 
@@ -720,7 +720,7 @@ func TestClearHistorySlashCommandDeletesSavedEntriesAndResetsSessionLinks(t *tes
 	m.applyLayout()
 
 	_ = m.executeSlashCommand("/clear-history")
-	if !strings.Contains(m.overlayContent, "History Cleared") {
+	if !strings.Contains(m.overlayContent, "History cleared") {
 		t.Fatalf("expected clear history overlay, got %q", m.overlayContent)
 	}
 	if m.turns[0].HistoryID != nil {

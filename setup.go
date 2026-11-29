@@ -236,10 +236,10 @@ openai_base_url = %q
 openai_model = %q
 
 # === Answer engine ===
-# "excerpts" arranges verbatim passages from your local corpus;
+# "excerpts" arranges verbatim passages from your local library;
 # "classic" summarises live web search results.
 engine = %q
-# Read the web while answering: "auto" (only when the corpus is thin), "always", "never"
+# Read the web while answering: "auto" (only when the library is thin), "always", "never"
 web = %q
 # Check each composed answer against its sources with a second model call
 verify = %t

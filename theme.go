@@ -41,7 +41,7 @@ func normalizeResolvedTheme(theme string) string {
 	switch strings.TrimSpace(strings.ToLower(theme)) {
 	case "dark", "pastel":
 		return "pastel"
-	case "light", "dracula", "tokyo-night":
+	case "light", "dracula", "tokyo-night", "mono", "mono-dark":
 		return strings.TrimSpace(strings.ToLower(theme))
 	default:
 		return ""

@@ -356,7 +356,7 @@ func TestNewSlashCommandStartsFreshChat(t *testing.T) {
 	if m.state != StateInput {
 		t.Fatalf("expected input state, got %v", m.state)
 	}
-	if !strings.Contains(m.composeTranscript(), "AI-powered web search") {
+	if !strings.Contains(m.composeTranscript(), "Answers made from other people's writing") {
 		t.Fatalf("expected startup transcript after /new, got %q", m.composeTranscript())
 	}
 }

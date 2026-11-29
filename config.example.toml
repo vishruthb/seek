@@ -1,5 +1,24 @@
+# === Answer engine ===
+# "excerpts" answers with verbatim passages from your local corpus.
+# "classic" summarises live web search results and needs a Tavily key.
+engine = "excerpts"
+# Read the web while answering: "auto" (only when the corpus is thin), "always", "never"
+web = "auto"
+# Check each composed answer against its sources with a second model call
+verify = true
+# Embeddings for semantic retrieval: "auto" (follow llm_backend), "ollama", "openai", "none"
+embed_backend = "auto"
+# Leave empty for the backend default (nomic-embed-text / text-embedding-3-small)
+embed_model = ""
+# Where the corpus lives (default ~/.config/seek/corpus.db)
+# corpus_db_path = ""
+# `seek serve` address, and extra web origins allowed to call its API
+# serve_addr = "127.0.0.1:7335"
+# allowed_origins = ["https://seekcli.vercel.app"]
+
 # === Search ===
-# Tavily API key (or set TAVILY_API_KEY env var)
+# Optional Tavily API key (or set TAVILY_API_KEY env var). Adds general web
+# search to discovery, and is required for the classic engine.
 # Get one free at https://tavily.com
 tavily_api_key = ""
 # Search depth: "basic" (fast, 1 credit) or "advanced" (thorough, 2 credits)
@@ -30,7 +49,8 @@ openai_model = "llama-3.3-70b-versatile"
 output_format = "concise"
 
 # === UI ===
-# Theme: "auto", "dark", "pastel", "light", "dracula", or "tokyo-night"
+# Theme: "auto", "dark", "pastel", "light", "dracula", "tokyo-night",
+# or "mono" / "mono-dark" (black, white and grays, matching the web UI)
 theme = "auto"
 # Print summary to stdout on quit (default false, toggle with `p` in TUI)
 print_on_exit = false

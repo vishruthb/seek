@@ -336,6 +336,40 @@ func paletteFor(name string) Palette {
 			SourceSel:  "#e6ddff",
 			Ink:        "#1f1734",
 		}
+	// mono and mono-dark use the website's palette: black, white and grays,
+	// with colour kept for errors only.
+	case "mono":
+		return Palette{
+			Background: "#ffffff",
+			Panel:      "#fafafa",
+			Accent:     "#000000",
+			Dim:        "#737373",
+			Text:       "#262626",
+			Border:     "#e5e5e5",
+			Highlight:  "#d4d4d4",
+			Error:      "#b42318",
+			Success:    "#171717",
+			Warning:    "#525252",
+			CodeBg:     "#fafafa",
+			SourceSel:  "#e5e5e5",
+			Ink:        "#000000",
+		}
+	case "mono-dark":
+		return Palette{
+			Background: "#171717",
+			Panel:      "#1f1f1f",
+			Accent:     "#ffffff",
+			Dim:        "#a3a3a3",
+			Text:       "#f5f5f5",
+			Border:     "#404040",
+			Highlight:  "#d4d4d4",
+			Error:      "#fca5a5",
+			Success:    "#ffffff",
+			Warning:    "#d4d4d4",
+			CodeBg:     "#1f1f1f",
+			SourceSel:  "#333333",
+			Ink:        "#171717",
+		}
 	case "dracula":
 		return Palette{
 			Background: "#121814",

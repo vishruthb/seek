@@ -32,7 +32,8 @@ func runSetupWizard(in io.Reader, out io.Writer, path string) error {
 
 	fmt.Fprintln(out, "seek setup")
 	fmt.Fprintln(out, "press enter to keep the current value shown in brackets.")
-	fmt.Fprintln(out, "note: search queries are sent to Tavily. Attached file contents and search results are sent to your configured LLM backend.")
+	fmt.Fprintln(out, "note: when seek reads the web, search queries go to Hacker News and Stack Exchange, and to Tavily if you add a key (optional).")
+	fmt.Fprintln(out, "questions, retrieved passages and attached files go to your configured LLM backend.")
 	fmt.Fprintf(out, "config path: %s\n\n", path)
 
 	if exists {
@@ -234,13 +235,25 @@ openai_api_key = %q
 openai_base_url = %q
 openai_model = %q
 
+# === Answer engine ===
+# "excerpts" arranges verbatim passages from your local corpus;
+# "classic" summarises live web search results.
+engine = %q
+# Read the web while answering: "auto" (only when the corpus is thin), "always", "never"
+web = %q
+# Check each composed answer against its sources with a second model call
+verify = %t
+# Embeddings for semantic retrieval: "auto", "ollama", "openai", "none"
+embed_backend = %q
+embed_model = %q
+
 # === Output ===
 output_format = %q
 theme = %q
 print_on_exit = %t
 browser = %q
 max_turns = %d
-`, cfg.TavilyAPIKey, cfg.SearchDepth, cfg.MaxResults, cfg.LLMBackend, cfg.OllamaURL, cfg.OllamaModel, cfg.OpenAIAPIKey, cfg.OpenAIBaseURL, cfg.OpenAIModel, cfg.OutputFormat, cfg.Theme, cfg.PrintOnExit, cfg.Browser, cfg.MaxTurns)
+`, cfg.TavilyAPIKey, cfg.SearchDepth, cfg.MaxResults, cfg.LLMBackend, cfg.OllamaURL, cfg.OllamaModel, cfg.OpenAIAPIKey, cfg.OpenAIBaseURL, cfg.OpenAIModel, cfg.Engine, cfg.Web, cfg.Verify, cfg.EmbedBackend, cfg.EmbedModel, cfg.OutputFormat, cfg.Theme, cfg.PrintOnExit, cfg.Browser, cfg.MaxTurns)
 }
 
 func writeConfigFile(path string, cfg Config) error {

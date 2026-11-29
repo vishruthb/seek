@@ -13,6 +13,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	projectctx "seek/context"
+	"seek/corpus"
+	"seek/engine"
 	historypkg "seek/history"
 	llmpkg "seek/llm"
 	searchpkg "seek/search"
@@ -33,6 +35,10 @@ func run() int {
 }
 
 func runWithArgs(args []string, stdout, stderr io.Writer) int {
+	if code, handled := runSubcommand(args, stdout, stderr); handled {
+		return code
+	}
+
 	var (
 		backendOverride string
 		modelOverride   string
@@ -55,6 +61,11 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 
 	fs := flag.NewFlagSet("seek", flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, subcommandHelp)
+		fmt.Fprintln(stderr, "\nFlags:")
+		fs.PrintDefaults()
+	}
 	fs.StringVar(&backendOverride, "backend", "", "override the configured LLM backend (ollama or openai)")
 	fs.StringVar(&modelOverride, "model", "", "override the configured model for the active backend")
 	fs.StringVar(&depthOverride, "depth", "", "override Tavily search depth (basic or advanced)")
@@ -279,6 +290,18 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 		go warmer.Warmup(context.Background())
 	}
 
+	// The excerpt engine needs the local corpus. If it cannot be opened the
+	// session still works, answering the classic way.
+	var excerptEngine *engine.Engine
+	if cfg.Engine == "excerpts" {
+		if store, err := corpus.Open(cfg.CorpusDBPath); err != nil {
+			fmt.Fprintf(stderr, "warning: could not open corpus database: %v\n", err)
+		} else {
+			defer store.Close()
+			excerptEngine = newEngine(cfg, store, llmProvider)
+		}
+	}
+
 	query := strings.TrimSpace(strings.Join(extraArgs, " "))
 	var pipedInput *PipedInput
 	if useLastError {
@@ -316,6 +339,7 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 		ProjectContext: projectCtx,
 		WorkingDir:     sessionWorkingDir,
 		HistoryStore:   historyStore,
+		Engine:         excerptEngine,
 		OpenRecord:     openRecord,
 		ResumeRecords:  resumeRecords,
 		ResumePicker:   resumePicker,

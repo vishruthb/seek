@@ -17,6 +17,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	projectctx "seek/context"
+	"seek/engine"
 	historypkg "seek/history"
 	llmpkg "seek/llm"
 	searchpkg "seek/search"
@@ -98,6 +99,7 @@ type ModelOptions struct {
 	ProjectContext *projectctx.ProjectContext
 	WorkingDir     string
 	HistoryStore   *historypkg.HistoryStore
+	Engine         *engine.Engine
 	OpenRecord     *historypkg.SearchRecord
 	ResumeRecords  []historypkg.SearchRecord
 	ResumePicker   []historypkg.SearchRecord
@@ -121,6 +123,9 @@ type model struct {
 	llmProvider    llmpkg.LLMProvider
 	orchestrator   *Orchestrator
 	historyStore   *historypkg.HistoryStore
+	engine         *engine.Engine
+	stageText      string
+	semanticWarned bool
 
 	turns       []Turn
 	currentTurn int
@@ -226,6 +231,7 @@ func NewModelWithOptions(cfg Config, initialQuery string, searchProvider searchp
 		llmProvider:            llmProvider,
 		orchestrator:           NewOrchestrator(searchProvider, llmProvider, cfg.MaxResults, cfg.OutputFormat, projectContext),
 		historyStore:           options.HistoryStore,
+		engine:                 options.Engine,
 		config:                 cfg,
 		autoScroll:             true,
 		printOnExit:            cfg.PrintOnExit,
@@ -327,6 +333,37 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.applyLayout()
 		m.refreshViewport(false)
 		return m, tea.Batch(m.startLLMStream(results), m.spinner.Tick)
+
+	case engineStageMsg:
+		if msg.RequestID != m.requestID || m.currentTurn < 0 {
+			return m, nil
+		}
+		m.stageText = sanitizeInlineText(msg.Text)
+		m.refreshViewport(false)
+		if m.streamSub != nil {
+			return m, waitForMsg(m.streamSub)
+		}
+		return m, nil
+
+	case engineDoneMsg:
+		if msg.RequestID != m.requestID || m.currentTurn < 0 || msg.Result == nil || msg.Result.Answer == nil {
+			return m, nil
+		}
+		m.applyEngineResult(msg.Result)
+		next, cmd := m.Update(streamDoneMsg{RequestID: msg.RequestID})
+		m.scrollToCurrentTurn()
+		if reason := msg.Result.Retrieval.SemanticErr; reason != "" && !m.semanticWarned {
+			// Say once why answers are keyword-only, then stay quiet.
+			m.semanticWarned = true
+			cmd = tea.Batch(cmd, m.flashFor("Semantic search skipped: "+sanitizeInlineText(reason), "warning", 10*time.Second))
+		}
+		return next, cmd
+
+	case pullDoneMsg:
+		if msg.Err != nil {
+			return m, m.flashFor("Pull failed: "+msg.Err.Error(), "error", 8*time.Second)
+		}
+		return m, m.flashFor(msg.Summary, "success", 8*time.Second)
 
 	case tokenMsg:
 		if msg.RequestID != m.requestID || m.currentTurn < 0 {
@@ -981,6 +1018,10 @@ func (m *model) startSearch() tea.Cmd {
 	m.lastSearchMs = 0
 	m.lastLLMMs = 0
 	m.lastTotalMs = 0
+	if m.usesExcerpts() {
+		return m.startEngine()
+	}
+	m.stageText = ""
 	query := strings.TrimSpace(m.turns[m.currentTurn].SearchQuery)
 	if query == "" {
 		query = strings.TrimSpace(m.turns[m.currentTurn].Query)
@@ -1194,7 +1235,7 @@ func (m *model) refreshViewport(forceBottom bool) {
 
 func (m *model) composeTranscript() string {
 	if len(m.turns) == 0 {
-		return "## seek\n\nAI-powered web search from your terminal.\n\nPress `f` to ask a question."
+		return "## seek\n\nAnswers made from other people's writing.\n\nPress `f` to ask a question."
 	}
 
 	var b strings.Builder
@@ -1227,6 +1268,8 @@ func (m *model) composeTranscript() string {
 				}
 				b.WriteString("▊")
 			}
+		case idx == m.currentTurn && m.searching && m.stageText != "":
+			fmt.Fprintf(&b, "_%s..._", escapeInlineMarkdown(m.stageText))
 		case idx == m.currentTurn && m.searching:
 			b.WriteString("_Searching the web..._")
 		case idx == m.currentTurn && m.waitingFirstToken:
@@ -1488,7 +1531,7 @@ func (m *model) headerView() string {
 	if m.queryCount > 0 {
 		rightCount = fmt.Sprintf("[%d/%d]", m.queryCount, m.queryCount)
 	}
-	right := m.styles.HeaderCounter.Render("mode=" + m.config.OutputFormat + " " + rightCount)
+	right := m.styles.HeaderCounter.Render(m.modeLabel() + " " + rightCount)
 	leftWidth := lipgloss.Width(left)
 	rightWidth := lipgloss.Width(right)
 	remaining := max(0, m.contentW-leftWidth-rightWidth)
@@ -1530,7 +1573,7 @@ func (m *model) summaryView() string {
 	}
 
 	if len(m.turns) == 0 {
-		return m.wrapStartup(ui.RenderSplash(m.styles, max(1, m.contentW-2), max(1, m.summaryH), m.config.OutputFormat, m.llmProvider.Name(), m.startupNotice()))
+		return m.wrapStartup(ui.RenderSplash(m.styles, max(1, m.contentW-2), max(1, m.summaryH), m.splashMode(), m.llmProvider.Name(), m.startupNotice()))
 	}
 
 	if m.currentTurn >= 0 && strings.TrimSpace(m.turns[m.currentTurn].Response) == "" {
@@ -1625,12 +1668,19 @@ func (m *model) statusMeta() string {
 		"depth=" + m.config.SearchDepth,
 		fmt.Sprintf("n=%d", m.config.MaxResults),
 	}
+	if m.engine != nil && m.config.Engine == "excerpts" {
+		configParts = []string{"excerpts", "web=" + m.config.Web}
+	}
 	if m.hasPipedInput() {
 		configParts = append([]string{"piped"}, configParts...)
 	}
 
 	if m.searching {
-		parts := append([]string{"Searching via Tavily..."}, configParts...)
+		label := "Searching via Tavily..."
+		if m.stageText != "" {
+			label = m.stageText + "..."
+		}
+		parts := append([]string{label}, configParts...)
 		if stack != "" {
 			parts = append(parts, stack)
 		}
@@ -1866,7 +1916,7 @@ func (m *model) executeSlashCommand(raw string) tea.Cmd {
 		m.setFollowInputValue("")
 		m.applyLayout()
 		m.refreshViewport(false)
-		return m.flash("Available: /new /resume /backend /mode /model /depth /results /toggle /context /history /recent /stats /clear-history /show /help /exit", "warning")
+		return m.flash("Available: /new /resume /web /pull /corpus /engine /verify /backend /mode /model /depth /results /toggle /context /history /recent /stats /clear-history /show /help /exit", "warning")
 	}
 
 	command := strings.ToLower(parts[0])
@@ -1908,9 +1958,57 @@ func (m *model) executeSlashCommand(raw string) tea.Cmd {
 		m.setFollowInputValue("")
 		m.applyLayout()
 		m.refreshViewport(false)
-		return tea.Batch(m.followInput.Focus(), m.flash("Commands: /new, /resume, /backend, /mode, /model, /depth, /results, /toggle, /context, /history, /recent, /stats, /clear-history, /copy, /show, /help, /exit", "success"))
+		return tea.Batch(m.followInput.Focus(), m.flash("Commands: /new, /resume, /web, /pull, /corpus, /engine, /verify, /backend, /mode, /model, /depth, /results, /toggle, /context, /history, /recent, /stats, /clear-history, /copy, /show, /help, /exit", "success"))
+	case "web":
+		if len(args) != 1 {
+			return m.failSlashCommand("Usage: /web auto|always|never")
+		}
+		value := strings.ToLower(args[0])
+		if value != "auto" && value != "always" && value != "never" {
+			return m.failSlashCommand("Usage: /web auto|always|never")
+		}
+		cfg := m.config
+		cfg.Web = value
+		return m.applySessionConfig(cfg, "Web reading set to "+value)
+	case "engine":
+		if len(args) != 1 {
+			return m.failSlashCommand("Usage: /engine excerpts|classic")
+		}
+		value := strings.ToLower(args[0])
+		if value != "excerpts" && value != "classic" {
+			return m.failSlashCommand("Usage: /engine excerpts|classic")
+		}
+		if value == "excerpts" && m.engine == nil {
+			return m.failSlashCommand("The corpus is not available in this session")
+		}
+		cfg := m.config
+		cfg.Engine = value
+		return m.applySessionConfig(cfg, "Engine set to "+value)
+	case "verify":
+		if len(args) != 1 || (!strings.EqualFold(args[0], "on") && !strings.EqualFold(args[0], "off")) {
+			return m.failSlashCommand("Usage: /verify on|off")
+		}
+		cfg := m.config
+		cfg.Verify = strings.EqualFold(args[0], "on")
+		return m.applySessionConfig(cfg, "Verification "+strings.ToLower(args[0]))
+	case "pull":
+		if len(args) != 1 {
+			return m.failSlashCommand("Usage: /pull <url|hn:id>")
+		}
+		if m.engine == nil {
+			return m.failSlashCommand("The corpus is not available in this session")
+		}
+		m.setFollowInputValue("")
+		m.applyLayout()
+		m.refreshViewport(false)
+		return tea.Batch(m.followInput.Focus(), m.flashFor("Pulling "+sanitizeInlineText(args[0])+"...", "success", 60*time.Second), m.pullCmd(args[0]))
+	case "corpus":
+		if m.engine == nil {
+			return m.failSlashCommand("The corpus is not available in this session")
+		}
+		return m.showOverlay(corpusMarkdown(m.engine.Store, m.engine))
 	case "show", "status":
-		return m.showOverlay(sessionStatusMarkdown(m.config, m.llmProvider.Name(), m.projectStackLabel()))
+		return m.showOverlay(sessionStatusMarkdown(m.config, m.llmProvider.Name(), m.projectStackLabel()) + m.engineStatusMarkdown())
 	case "context":
 		switch {
 		case len(args) == 0:
@@ -2189,6 +2287,7 @@ func (m *model) applySessionConfigInternal(cfg Config, successText string, persi
 	m.searchProvider = searchProvider
 	m.llmProvider = llmProvider
 	m.orchestrator = NewOrchestrator(searchProvider, llmProvider, cfg.MaxResults, cfg.OutputFormat, m.projectContext)
+	configureEngine(m.engine, cfg, llmProvider)
 
 	m.setFollowInputValue("")
 	m.applyLayout()
@@ -2487,6 +2586,11 @@ func (m *model) filteredSlashCommands(prefix string) []slashCommandSpec {
 		{Name: "model", Usage: "/model <name>", Description: "set the model for the active backend"},
 		{Name: "depth", Usage: "/depth <basic|advanced>", Description: "change Tavily search depth"},
 		{Name: "results", Usage: "/results <n>", Description: "set how many Tavily results to inject into context"},
+		{Name: "web", Usage: "/web <auto|always|never>", Description: "choose when seek reads the web while answering"},
+		{Name: "pull", Usage: "/pull <url|hn:id>", Description: "add a page, feed, sitemap or thread to your corpus"},
+		{Name: "corpus", Usage: "/corpus", Description: "show what your corpus holds"},
+		{Name: "engine", Usage: "/engine <excerpts|classic>", Description: "answer with verbatim excerpts or a written summary"},
+		{Name: "verify", Usage: "/verify <on|off>", Description: "check each composed answer against its sources"},
 		{Name: "toggle", Usage: "/toggle", Description: "switch between light and dark themes and save it"},
 		{Name: "context", Usage: "/context [on|off]", Description: "show or toggle detected project context"},
 		{Name: "history", Usage: "/history <query>", Description: "search saved local history from previous queries"},
@@ -2517,9 +2621,14 @@ func (m *model) filteredSlashCommands(prefix string) []slashCommandSpec {
 
 func (m *model) toggleThemePreference() tea.Cmd {
 	cfg := m.config
-	if resolveThemePreference(cfg.Theme) == "light" {
+	switch resolveThemePreference(cfg.Theme) {
+	case "mono":
+		cfg.Theme = "mono-dark"
+	case "mono-dark":
+		cfg.Theme = "mono"
+	case "light":
 		cfg.Theme = "dark"
-	} else {
+	default:
 		cfg.Theme = "light"
 	}
 	cfg.normalize()

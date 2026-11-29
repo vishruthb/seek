@@ -25,6 +25,10 @@ const (
 	defaultOutputFormat = "concise"
 	defaultMaxTurns     = 10
 	defaultHistoryOn    = true
+	defaultEngine       = "excerpts"
+	defaultWeb          = "auto"
+	defaultEmbedBackend = "auto"
+	defaultServeAddr    = "127.0.0.1:7335"
 )
 
 type Config struct {
@@ -44,6 +48,21 @@ type Config struct {
 	MaxTurns       int    `toml:"max_turns"`
 	HistoryEnabled bool   `toml:"history_enabled"`
 	HistoryDBPath  string `toml:"history_db_path"`
+
+	// Engine selects how questions are answered: "excerpts" arranges
+	// verbatim passages from the local corpus, "classic" summarises live
+	// web search results.
+	Engine string `toml:"engine"`
+	// Web controls reading the web while answering: "auto" (only when the
+	// corpus is thin), "always" or "never".
+	Web    string `toml:"web"`
+	Verify bool   `toml:"verify"`
+	// EmbedBackend is "auto", "ollama", "openai" or "none".
+	EmbedBackend   string   `toml:"embed_backend"`
+	EmbedModel     string   `toml:"embed_model"`
+	CorpusDBPath   string   `toml:"corpus_db_path"`
+	ServeAddr      string   `toml:"serve_addr"`
+	AllowedOrigins []string `toml:"allowed_origins"`
 }
 
 func DefaultConfig() Config {
@@ -59,7 +78,20 @@ func DefaultConfig() Config {
 		Theme:          defaultTheme,
 		MaxTurns:       defaultMaxTurns,
 		HistoryEnabled: defaultHistoryOn,
+		Engine:         defaultEngine,
+		Web:            defaultWeb,
+		Verify:         true,
+		EmbedBackend:   defaultEmbedBackend,
+		ServeAddr:      defaultServeAddr,
 	}
+}
+
+func DefaultCorpusDBPath() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return filepath.Join(".config", "seek", "corpus.db")
+	}
+	return filepath.Join(configDirPath(home), "corpus.db")
 }
 
 func ConfigPath() string {
@@ -134,6 +166,35 @@ func applyEnvOverrides(cfg *Config) {
 	}
 	if path := strings.TrimSpace(os.Getenv("SEEK_HISTORY_DB_PATH")); path != "" {
 		cfg.HistoryDBPath = path
+	}
+	if value := strings.TrimSpace(os.Getenv("SEEK_ENGINE")); value != "" {
+		cfg.Engine = value
+	}
+	if value := strings.TrimSpace(os.Getenv("SEEK_WEB")); value != "" {
+		cfg.Web = value
+	}
+	if value := strings.TrimSpace(os.Getenv("SEEK_EMBED_BACKEND")); value != "" {
+		cfg.EmbedBackend = value
+	}
+	if value := strings.TrimSpace(os.Getenv("SEEK_EMBED_MODEL")); value != "" {
+		cfg.EmbedModel = value
+	}
+	if value := strings.TrimSpace(os.Getenv("SEEK_CORPUS_DB_PATH")); value != "" {
+		cfg.CorpusDBPath = value
+	}
+	if value := strings.TrimSpace(os.Getenv("SEEK_HOST")); value != "" {
+		cfg.ServeAddr = value
+	}
+	if value := strings.TrimSpace(os.Getenv("SEEK_ORIGINS")); value != "" {
+		cfg.AllowedOrigins = strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ' ' })
+	}
+	if value := strings.TrimSpace(os.Getenv("SEEK_VERIFY")); value != "" {
+		switch strings.ToLower(value) {
+		case "1", "true", "yes", "on":
+			cfg.Verify = true
+		case "0", "false", "no", "off":
+			cfg.Verify = false
+		}
 	}
 	if enabled := strings.TrimSpace(os.Getenv("SEEK_HISTORY_ENABLED")); enabled != "" {
 		switch strings.ToLower(enabled) {
@@ -215,7 +276,7 @@ func (c *Config) normalize() {
 	}
 
 	switch theme := strings.TrimSpace(strings.ToLower(c.Theme)); theme {
-	case "", "auto", "dark", "pastel", "light", "dracula", "tokyo-night":
+	case "", "auto", "dark", "pastel", "light", "dracula", "tokyo-night", "mono", "mono-dark":
 		if theme == "" {
 			c.Theme = defaultTheme
 		} else {
@@ -230,6 +291,32 @@ func (c *Config) normalize() {
 	}
 	if strings.TrimSpace(c.HistoryDBPath) == "" {
 		c.HistoryDBPath = DefaultHistoryDBPath()
+	}
+
+	switch strings.TrimSpace(strings.ToLower(c.Engine)) {
+	case "classic":
+		c.Engine = "classic"
+	default:
+		c.Engine = defaultEngine
+	}
+	switch strings.TrimSpace(strings.ToLower(c.Web)) {
+	case "always", "never":
+		c.Web = strings.TrimSpace(strings.ToLower(c.Web))
+	default:
+		c.Web = defaultWeb
+	}
+	switch strings.TrimSpace(strings.ToLower(c.EmbedBackend)) {
+	case "ollama", "openai", "none":
+		c.EmbedBackend = strings.TrimSpace(strings.ToLower(c.EmbedBackend))
+	default:
+		c.EmbedBackend = defaultEmbedBackend
+	}
+	c.EmbedModel = strings.TrimSpace(c.EmbedModel)
+	if strings.TrimSpace(c.CorpusDBPath) == "" {
+		c.CorpusDBPath = DefaultCorpusDBPath()
+	}
+	if strings.TrimSpace(c.ServeAddr) == "" {
+		c.ServeAddr = defaultServeAddr
 	}
 }
 

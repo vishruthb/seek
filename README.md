@@ -7,9 +7,11 @@
 ╚══════╝╚══════╝╚══════╝╚═╝ ╚═╝
 ```
 
-AI-powered web search from your terminal. Fast, keyboard-driven, and lightweight.
+Answers made from other people's writing, in your terminal and your browser.
 
-`seek` detects your project stack from the current directory (go.mod, package.json, Cargo.toml, etc.) and tailors searches and answers to your specific frameworks and dependencies. It uses Tavily for web search and either Ollama or any OpenAI-compatible backend for answer generation. All searches are saved to a local SQLite history with full-text search, and per-query latency is shown directly in the TUI.
+`seek` keeps a library of essays, discussions and expert answers on your machine. When you ask a question it replies with verbatim excerpts from that library, each credited to the person who wrote it, and it marks every word it adds. One binary gives you a terminal UI, a local web UI and Ollama-style commands for managing what it has read.
+
+> This branch is experimental. The demo GIF below still shows the previous answer style.
 
 ![seek demo](assets/seek_demo.gif)
 
@@ -19,7 +21,11 @@ AI-powered web search from your terminal. Fast, keyboard-driven, and lightweight
 curl -fsSL https://seekcli.vercel.app/install.sh | sh
 ```
 
-That installs the binary to `~/.local/bin/seek`.
+That installs the binary to `~/.local/bin/seek`. To build from source instead:
+
+```bash
+go build -o ~/.local/bin/seek .
+```
 
 To upgrade an existing install later:
 
@@ -27,114 +33,224 @@ To upgrade an existing install later:
 seek --update
 ```
 
-If you're working from source instead:
-
-```bash
-go build -o ~/.local/bin/seek .
-```
-
-If `seek` is not found after install, add this to `~/.bashrc` or `~/.zshrc`:
+If `seek` is not found after install, add `~/.local/bin` to your `PATH`:
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
-alias s='seek'
 ```
 
-Reload your shell:
+## Quick start
 
-```bash
-source ~/.bashrc
-```
-
-## Setup
-
-Run the guided setup wizard:
+You need one language model backend. Nothing else is required.
 
 ```bash
 seek --setup
 ```
 
-That writes `~/.config/seek/config.toml` and prints the exact path when it's done. You can check it anytime with:
+The wizard writes `~/.config/seek/config.toml`. With Ollama:
 
 ```bash
-seek --config
-```
-
-You need:
-
-1. A Tavily API key for search
-2. One answer backend - can use `ollama` locally, or choose `openai` if using Groq, OpenRouter, Together, or other OpenAI-compatible APIs in the `seek --setup` wizard
-
-### Option A: Ollama
-
-```bash
-ollama serve
 ollama pull llama3.1:8b
+ollama pull nomic-embed-text
 ```
 
-### Option B: Groq
-
-You can also keep secrets in env vars instead of the config file:
+Then ask something:
 
 ```bash
-export TAVILY_API_KEY="tvly-..."
-export OPENAI_API_KEY="gsk-..."
-export OPENAI_BASE_URL="https://api.groq.com/openai"
-export SEEK_OPENAI_MODEL="llama-3.3-70b-versatile"
+seek "what breaks when a small team adopts microservices?"
 ```
 
-Env vars override `config.toml`.
-
-Theme defaults to `auto`, which follows your terminal/system appearance when Seek can detect it. You can also override it explicitly:
+Or run the engine with its web UI and open http://127.0.0.1:7335:
 
 ```bash
-export SEEK_THEME="light"
+seek serve
 ```
+
+The first question on a topic reads the web and takes a few seconds longer. What it reads stays in your corpus, so later questions on that topic are answered locally.
+
+## How an answer is made
+
+seek stores every page, feed entry and thread it reads as passages, with sentence boundaries, the surrounding paragraphs and the author kept alongside.
+
+A question first searches that local corpus with BM25 and embeddings. The two result lists are fused, reranked for passages that explain rather than merely mention, and narrowed to a small set from several documents.
+
+The web is read only when the corpus has too little to answer, and what is read stays in the corpus. seek searches Hacker News and Stack Exchange through their public APIs, and the wider web through Tavily if you configure a key.
+
+The model never writes a quote. It returns sentence ids, and seek copies those sentences from its database. The only generated text is the short connecting lines between excerpts, and they are always marked.
+
+A second model call checks the arrangement against the source passages. It removes connections the sources do not support and excerpts that would mislead out of context. It can also extend an excerpt with a qualification that was left out. This check is a model's judgement and can be wrong, which is why every excerpt links to its source and can show its surrounding text.
+
+When the sources do not cover part of a question, the answer says so instead of filling the gap.
+
+An ordinary question makes at most these model calls: one to plan web searches (only when the web is read), one to arrange excerpts, one to verify. Follow-up questions add one call that rewrites them to stand alone.
+
+## Commands
+
+```text
+seek                       open the terminal UI
+seek "question"            answer a question in the terminal UI
+seek ask "question"        print an answer to stdout
+seek search "question"     print the best local passages, no model involved
+seek serve                 run the local engine and web UI
+seek pull <source>...      add a page, RSS/Atom feed, sitemap or hn:<id> to your corpus
+seek list                  list the sources in your corpus
+seek rm <id|url>           remove a source and everything read from it
+seek embed                 embed passages that have no vector yet
+```
+
+Examples:
+
+```bash
+seek pull https://jvns.ca/atom.xml
+seek pull https://example.com/sitemap.xml --limit 100
+seek pull hn:29576352
+seek ask --web never "when does semantic search lose to keyword search?"
+seek ask --json "why did segment go back to a monolith?" > answer.json
+```
+
+`seek pull` detects what a URL is. A feed's full-text entries are read from the feed itself, a sitemap's newest pages are fetched, and a Hacker News id brings in the discussion and the article it is about. Pulling a page again stores a new version only if its text changed.
+
+`seek ask` writes progress to stderr and the answer to stdout, so it composes with pipes.
+
+## The web UI
+
+`seek serve` listens on `127.0.0.1:7335` and serves the same site that is deployed as the project's landing page. It has three views: ask a question, read an answer with its excerpts, sources and the passages that were considered, and manage the corpus.
+
+The server only accepts API calls from its own origin and from loopback origins. To let another origin call it, for example a hosted copy of the site, list it explicitly:
+
+```bash
+SEEK_ORIGINS="https://seekcli.vercel.app" seek serve
+```
+
+To listen on another address:
+
+```bash
+seek serve --addr 127.0.0.1:9000
+```
+
+### HTTP API
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/status` | Version, model, embedding model, corpus size |
+| `GET /api/search?q=` | Best local passages for a question, no model call |
+| `POST /api/ask` | Answer a question. Streams newline-delimited JSON: `stage` events, then one `result` or `error` |
+| `GET /api/sources` | Sources and corpus statistics |
+| `POST /api/pull` | Add a source. Streams `doc` events, then a `result` |
+| `DELETE /api/sources/{id}` | Remove a source |
+
+`POST /api/ask` takes `{"question": "...", "web": "auto|always|never", "history": [{"question": "..."}], "verify": true}`.
+
+## Configuration
+
+`seek --config` prints the config path. The keys that control the engine:
+
+```toml
+# "excerpts" arranges verbatim passages; "classic" summarises live web results
+engine = "excerpts"
+# Read the web while answering: "auto", "always" or "never"
+web = "auto"
+# Check each composed answer against its sources
+verify = true
+# Embeddings for semantic retrieval: "auto", "ollama", "openai" or "none"
+embed_backend = "auto"
+embed_model = ""
+# Optional: adds general web search to discovery
+tavily_api_key = ""
+```
+
+`embed_backend = "auto"` follows your answer backend: `nomic-embed-text` on Ollama, `text-embedding-3-small` on an OpenAI-compatible API. Backends without an embeddings endpoint, such as Groq, fall back to lexical retrieval. If you change the embedding model, run `seek embed` to embed the corpus again.
+
+Environment variables override the file:
+
+| Variable | Meaning |
+| --- | --- |
+| `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `SEEK_OPENAI_MODEL` | OpenAI-compatible backend |
+| `OLLAMA_HOST`, `SEEK_OLLAMA_MODEL` | Ollama backend |
+| `TAVILY_API_KEY` | Optional general web search |
+| `SEEK_ENGINE`, `SEEK_WEB`, `SEEK_VERIFY` | Engine, web reading, verification |
+| `SEEK_EMBED_BACKEND`, `SEEK_EMBED_MODEL` | Embeddings |
+| `SEEK_CORPUS_DB_PATH` | Corpus location (default `~/.config/seek/corpus.db`) |
+| `SEEK_HOST`, `SEEK_ORIGINS` | `seek serve` address and extra allowed origins |
+| `SEEK_THEME`, `SEEK_FORMAT` | Terminal theme and classic answer format |
+
+## What seek reads, and how
+
+- It identifies itself as `seek/<version>`, obeys `robots.txt`, spaces out requests to the same host and caps response size.
+- Hacker News discussions and Stack Exchange questions come from those sites' public APIs. Stack Exchange posts carry their Creative Commons licence, which seek stores and shows.
+- Each comment or answer keeps its author, its permalink and the post it replies to. Text that a post quotes from someone else is dropped so it cannot be credited to the wrong person.
+- Unless you pull a private address yourself, seek refuses to fetch loopback and private network targets.
+- Pages that are rendered by JavaScript, PDFs and video sites are skipped.
 
 ## Privacy
 
-- Search queries are sent to Tavily for retrieval.
-- Search results and any files you attach with `@[...]` are sent to your configured LLM backend for that query.
-- Use Ollama if you want the answer step to stay local, but Tavily still receives the search query.
-- Search history is stored locally at `~/.config/seek/history.db`. **You can disable it with `history_enabled = false` or clear it with `seek --clear-history`.**
+- Your question and the passages retrieved for it are sent to the model backend you configure. With Ollama that stays on your machine.
+- When seek reads the web, search queries go to Hacker News and Stack Exchange, and to Tavily if you set a key. Use `web = "never"` or `seek ask --web never` to stay offline.
+- The corpus (`corpus.db`) and search history (`history.db`) are SQLite files in `~/.config/seek`. Disable history with `history_enabled = false` or clear it with `seek --clear-history`.
+- The web UI makes no third-party requests when served by `seek serve`.
 
-## Usage
+## Terminal UI
+
+```bash
+seek
+```
+
+When launched without a question, the input opens immediately. Answers show excerpts as quoted blocks with their attribution; connecting lines are in italics.
+
+Set `theme = "mono"` or `"mono-dark"` (or `SEEK_THEME=mono`) for a black, white and gray theme that matches the web UI. `/toggle` switches between the two.
+
+| Key | Action |
+| --- | --- |
+| `j` / `k` | Scroll |
+| `Tab` | Switch between answer and sources |
+| `f` | Open follow-up input |
+| `/` | Search within the answer |
+| `y` | Copy the full answer |
+| `Y` | Copy a fenced code block |
+| `o` | Open the selected source |
+| `q` | Quit |
+
+Slash commands change the session without restarting:
+
+```text
+/web auto|always|never     when to read the web
+/pull <url|hn:id>          add a source to your corpus
+/corpus                    show what your corpus holds
+/engine excerpts|classic   switch answer engines
+/verify on|off             toggle the verification call
+/backend openai|ollama
+/model <name>
+/new
+/resume [id]
+/context [on|off]
+/history <query>
+/recent
+/stats
+/copy
+/show
+/help
+/exit
+```
+
+## Classic mode
+
+Some questions are about your own material, which nobody else has written about. Those keep the earlier behaviour: seek searches the web with Tavily and writes a cited answer. Classic mode needs a Tavily key. It is used automatically for piped command output and attached files, and you can select it for everything with `engine = "classic"` or `/engine classic`.
 
 ### Pipe errors directly
-
-Pipe any command output into seek — it extracts the error, searches the web, and explains the fix:
 
 ```bash
 cargo build 2>&1 | seek
 go test ./... 2>&1 | seek
-python train.py 2>&1 | seek
-npm install 2>&1 | seek
-gcc main.c 2>&1 | seek
-```
-
-Add a question for more targeted answers:
-
-```bash
 kubectl get pods 2>&1 | seek "why is my pod in CrashLoopBackOff"
-cat config.yaml 2>&1 | seek "is anything wrong with this"
 ```
 
-Seek extracts the relevant error from the output, searches with your project context, and streams an explanation. Works with any command — compilers, test runners, package managers, deployment tools.
-
-If stdout is also piped, seek outputs plain markdown instead of launching the TUI:
+seek extracts the relevant error, searches with your project context and streams an explanation. If stdout is also piped, it prints plain markdown instead of launching the TUI:
 
 ```bash
 cargo build 2>&1 | seek > fix.md
-cargo build 2>&1 | seek | head -20
 ```
 
-For a best-effort rerun of the last captured failed command, add a shell hook that records the command, then use:
-
-```bash
-seek --last-error
-```
-
-Example zsh hook:
+For a best-effort rerun of the last failed command, add a shell hook that records it, then use `seek --last-error`:
 
 ```bash
 seek_capture_error() {
@@ -147,49 +263,28 @@ seek_capture_error() {
 precmd_functions+=(seek_capture_error)
 ```
 
-For bash, use the same function and wire it into `PROMPT_COMMAND`:
+For bash, wire the same function into `PROMPT_COMMAND`:
 
 ```bash
 PROMPT_COMMAND="seek_capture_error; $PROMPT_COMMAND"
 ```
 
-```bash
-seek
-```
-
-For quicker, more targeted searches:
-
-```
-seek "what is a transformer in ML?"
-seek --format learning "how does QUIC differ from TCP?"
-seek --backend ollama "compare goroutines and threads"
-seek --update
-seek
-```
-
-When launched with just `seek`, the input window opens immediately.
-
-If `seek` detects a project manifest in your current directory or one of its parents, it tailors searches and answers to that stack automatically. As an example:
-
-```bash
-cd ~/work/my-chi-api
-seek "how to add middleware"
-```
-
-This query is enriched with the detected stack, so Seek prefers Go/Chi results over generic framework docs.
-
 ### Local file attachments
 
-You can attach local files directly from the follow-up input with `@[...]`.
+Attach files from the input with `@[...]`:
 
 ```text
 explain @[app.go]
 compare @[internal/server.go] and @[internal/router.go]
 ```
 
-As soon as you type `@[`, Seek suggests files from the current working directory. Use `↑` / `↓` to select, then `Enter` or `Tab` to insert the file path. Attached files are read locally and sent to the configured LLM backend as context for that query.
+Attached files are read locally and sent to the configured model as context for that question.
 
-### History and resuming saved searches
+### Project context
+
+In classic mode, if seek finds a project manifest (`go.mod`, `package.json`, `Cargo.toml` and others) in the current directory or a parent, it adds that stack to the search and the prompt. `/context off` disables it.
+
+## History
 
 Every completed answer is saved to `~/.config/seek/history.db` by default.
 
@@ -203,50 +298,12 @@ seek --resume <id>
 seek --open <id>
 ```
 
-Use `seek --resume` to open an interactive picker of saved chats, or `seek --resume <id>` to rebuild the full parent thread ending at that saved result. `seek --open <id>` still opens only one saved result.
+`seek --resume` opens a picker of saved chats; `seek --resume <id>` rebuilds the thread ending at that result.
 
-### In-session slash commands
+## Limits
 
-Use `/` in the input bar to reconfigure the current session without restarting:
-
-```text
-/backend openai
-/backend ollama
-/mode concise
-/mode learning
-/model llama-3.3-70b-versatile
-/depth advanced
-/results 8
-/toggle
-/new
-/resume
-/resume <id>
-/context
-/context off
-/history tcp
-/recent
-/stats
-/copy
-/show
-/help
-/exit
-```
-
-`/context` shows the detected stack for the current session. `/context off` disables stack-aware query enrichment until you turn it back on with `/context on`.
-
-When the slash-command picker is open, use `↑` / `↓` to move through commands. After you move once with the arrows, `j` / `k` will keep moving the selection. `Enter` accepts the currently selected command if the slash input is only partially typed.
-
-## Core keys
-
-| Key | Action |
-| --- | --- |
-| `j` / `k` | Scroll |
-| `Tab` | Switch between answer and sources |
-| `f` | Open follow-up input |
-| `/` | Search within the answer |
-| `y` | Copy the full answer |
-| `Y` | Copy a fenced code block |
-| `o` | Open the selected source |
-| `q` | Quit |
-
-`seek` is intentionally small. One binary, no browser UI, no background services.
+- Vector search is a brute-force scan held in memory. It is fast for tens of thousands of passages and will need an index beyond that.
+- A fresh page is embedded only as far as lexical search surfaces it; `seek serve` and the TUI finish the rest in the background, and `seek pull` and `seek embed` do it eagerly.
+- Deciding when the corpus is "enough" is a heuristic backed by the editor's own verdict. `--web always` forces a fresh read.
+- Reranking is rule-based. There is no trained reranker or editor model yet; the passages, plans and verification notes that seek produces are the data such training would start from.
+- Small local models follow the editing format less reliably than larger ones. Invalid sentence ids are discarded rather than guessed at, so a weak model yields shorter answers, not invented quotes.

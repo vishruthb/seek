@@ -413,7 +413,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.updateAvailable = strings.TrimSpace(msg.Latest)
-		return m, m.flashFor("Update available: "+m.updateAvailable+" · run `seek --update`", "warning", 8*time.Second)
+		return m, m.flashFor("Update available: "+m.updateAvailable+" · run `seek --update`", "warning", updateFlashDelay)
 
 	case timingClearMsg:
 		if msg.Seq == m.timingSeq {
@@ -1739,8 +1739,15 @@ func (m *model) showOverlay(markdown string) tea.Cmd {
 	return m.followInput.Focus()
 }
 
+// Timer delays are variables so tests can shrink them.
+var (
+	flashDelay       = 2 * time.Second
+	updateFlashDelay = 8 * time.Second
+	timingClearDelay = 5 * time.Second
+)
+
 func (m *model) flash(text, kind string) tea.Cmd {
-	return m.flashFor(text, kind, 2*time.Second)
+	return m.flashFor(text, kind, flashDelay)
 }
 
 func (m *model) flashFor(text, kind string, duration time.Duration) tea.Cmd {
@@ -2600,7 +2607,7 @@ func emitPipedQuery(input PipedInput) tea.Cmd {
 }
 
 func clearTimingCmd(seq int) tea.Cmd {
-	return tea.Tick(5*time.Second, func(time.Time) tea.Msg {
+	return tea.Tick(timingClearDelay, func(time.Time) tea.Msg {
 		return timingClearMsg{Seq: seq}
 	})
 }

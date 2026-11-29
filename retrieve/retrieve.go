@@ -326,7 +326,7 @@ func (r *Retriever) embedMissing(ctx context.Context, ids []int64) int {
 	}
 	fresh := make(map[int64][]float32, len(missing))
 	for idx, pending := range missing {
-		if vec := corpus.Normalize(embedded[idx]); vec != nil {
+		if vec := storable(embedded[idx]); vec != nil {
 			fresh[pending.PassageID] = vec
 		}
 	}
@@ -337,12 +337,14 @@ func (r *Retriever) embedMissing(ctx context.Context, ids []int64) int {
 }
 
 // Backfill embeds every passage that has no vector yet. It is the "expensive
-// work before the question" step and is safe to interrupt and resume.
+// work before the question" step and is safe to interrupt and resume. It
+// returns how many vectors were stored.
 func Backfill(ctx context.Context, store *corpus.Store, embedder llm.Embedder, progress func(done int)) (int, error) {
 	if embedder == nil {
 		return 0, nil
 	}
 	done := 0
+	attempted := map[int64]bool{}
 	for {
 		if err := ctx.Err(); err != nil {
 			return done, err
@@ -351,9 +353,20 @@ func Backfill(ctx context.Context, store *corpus.Store, embedder llm.Embedder, p
 		if err != nil {
 			return done, err
 		}
-		if len(missing) == 0 {
+		// A passage the backend cannot embed stays missing. Once a round
+		// offers nothing that has not been tried, there is no progress left
+		// to make.
+		fresh := 0
+		for _, pending := range missing {
+			if !attempted[pending.PassageID] {
+				attempted[pending.PassageID] = true
+				fresh++
+			}
+		}
+		if fresh == 0 {
 			return done, nil
 		}
+
 		texts := make([]string, len(missing))
 		for idx, pending := range missing {
 			texts[idx] = EmbedText(pending.Title, pending.Heading, pending.Text)
@@ -365,14 +378,9 @@ func Backfill(ctx context.Context, store *corpus.Store, embedder llm.Embedder, p
 		vectors := make(map[int64][]float32, len(missing))
 		for idx, pending := range missing {
 			if idx < len(embedded) {
-				// A degenerate vector still gets stored (as a unit axis) so
-				// the passage is not retried forever.
-				vec := embedded[idx]
-				if corpus.Normalize(vec) == nil && len(vec) > 0 {
-					vec = append([]float32(nil), vec...)
-					vec[0] = 1
+				if vec := storable(embedded[idx]); vec != nil {
+					vectors[pending.PassageID] = vec
 				}
-				vectors[pending.PassageID] = vec
 			}
 		}
 		if err := store.PutEmbeddings(embedder.Name(), vectors); err != nil {
@@ -382,10 +390,23 @@ func Backfill(ctx context.Context, store *corpus.Store, embedder llm.Embedder, p
 		if progress != nil {
 			progress(done)
 		}
-		if len(vectors) == 0 {
-			return done, nil
-		}
 	}
+}
+
+// storable returns a vector that can be stored for a passage. A zero or NaN
+// vector (text with nothing to embed) becomes a unit axis: it matches no
+// query, and having it stored keeps the passage from being embedded again
+// on every run. An empty vector cannot be stored at all.
+func storable(vec []float32) []float32 {
+	if len(vec) == 0 {
+		return nil
+	}
+	if corpus.Normalize(vec) != nil {
+		return vec
+	}
+	axis := make([]float32, len(vec))
+	axis[0] = 1
+	return axis
 }
 
 func (r *Retriever) withContext(selected []Candidate) []Evidence {

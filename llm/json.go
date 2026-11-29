@@ -35,25 +35,23 @@ func CompleteJSON(ctx context.Context, provider LLMProvider, messages []Message)
 	return ExtractJSON(out), nil
 }
 
-// ExtractJSON pulls the first complete JSON object out of a model reply that
-// may wrap it in prose, code fences or reasoning tags. It returns "" when no
-// balanced object is present.
+// ExtractJSON pulls the JSON object out of a model reply that may wrap it in
+// prose, code fences or reasoning tags. It returns "" when the object is
+// missing or cut off: a reply truncated mid-object must not be mistaken for
+// one of the smaller objects nested inside it.
 func ExtractJSON(raw string) string {
 	if idx := strings.LastIndex(raw, "</think>"); idx >= 0 {
 		raw = raw[idx+len("</think>"):]
 	}
 	start := strings.IndexByte(raw, '{')
-	for start >= 0 {
-		if end := matchBrace(raw, start); end > start {
-			return raw[start : end+1]
-		}
-		next := strings.IndexByte(raw[start+1:], '{')
-		if next < 0 {
-			break
-		}
-		start += next + 1
+	if start < 0 {
+		return ""
 	}
-	return ""
+	end := matchBrace(raw, start)
+	if end < start {
+		return ""
+	}
+	return raw[start : end+1]
 }
 
 func matchBrace(s string, start int) int {

@@ -156,7 +156,7 @@ func (e *Engine) planSearch(ctx context.Context, question string) searchPlan {
 	}
 	cleaned := searchPlan{Web: strings.Join(strings.Fields(plan.Web), " ")}
 	for _, keywords := range plan.Keywords {
-		keywords = strings.Join(strings.Fields(strings.Trim(keywords, `"'`)), " ")
+		keywords = strings.Join(strings.Fields(strings.Trim(strings.TrimSpace(keywords), "\"'“”")), " ")
 		if keywords != "" && len(cleaned.Keywords) < 2 && len(strings.Fields(keywords)) <= 6 {
 			cleaned.Keywords = append(cleaned.Keywords, keywords)
 		}

@@ -70,7 +70,8 @@ func (q Query) MatchExpr() string {
 }
 
 // Stem is a deliberately small suffix stripper. It only needs to agree with
-// itself so that "teams" in a question matches "team" in a passage.
+// itself so that "teams" in a question matches "team" in a passage, and
+// "services" matches "service".
 func Stem(word string) string {
 	word = strings.TrimSuffix(word, "'s")
 	n := len(word)
@@ -78,15 +79,20 @@ func Stem(word string) string {
 	case n > 4 && strings.HasSuffix(word, "ies"):
 		return word[:n-3] + "y"
 	case n > 5 && strings.HasSuffix(word, "sses"):
-		return word[:n-2]
+		word = word[:n-2]
 	case n > 5 && strings.HasSuffix(word, "ing"):
-		return undouble(word[:n-3])
+		word = undouble(word[:n-3])
 	case n > 4 && strings.HasSuffix(word, "ed"):
-		return undouble(word[:n-2])
+		word = undouble(word[:n-2])
 	case n > 4 && strings.HasSuffix(word, "es") && !strings.HasSuffix(word, "ses"):
-		return word[:n-2]
+		word = word[:n-2]
 	case n > 3 && strings.HasSuffix(word, "s") && !strings.HasSuffix(word, "ss") && !strings.HasSuffix(word, "us"):
-		return word[:n-1]
+		word = word[:n-1]
+	}
+	// A final "e" is dropped on every path, otherwise "service" and
+	// "services" (→ "servic") would never meet.
+	if len(word) > 3 {
+		word = strings.TrimSuffix(word, "e")
 	}
 	return word
 }
@@ -96,7 +102,7 @@ func undouble(stem string) string {
 	if n > 3 && stem[n-1] == stem[n-2] && !strings.ContainsRune("aeiouls", rune(stem[n-1])) {
 		return stem[:n-1]
 	}
-	return strings.TrimSuffix(stem, "e")
+	return stem
 }
 
 // StemSet returns the distinct stems of the content words in text.

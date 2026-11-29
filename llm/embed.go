@@ -137,6 +137,12 @@ func (e *OpenAIEmbedder) Embed(ctx context.Context, texts []string, kind EmbedKi
 			}
 			vectors[item.Index] = item.Embedding
 		}
+		// A repeated index would leave another input without a vector.
+		for idx, vector := range vectors {
+			if len(vector) == 0 {
+				return nil, fmt.Errorf("%s returned no embedding for input %d", e.provider, start+idx)
+			}
+		}
 		out = append(out, vectors...)
 	}
 	return out, nil

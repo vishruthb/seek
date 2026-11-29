@@ -1,6 +1,6 @@
-# Invariants of the non-TUI code
+# Invariants
 
-This file lists implicit invariants of the pure (non-TUI) code, how each was checked, and the result.
+This file lists the implicit invariants of seek, how each was checked, and the result. The first table covers the pure code; the second covers streaming, rendering and the interface.
 
 Methods:
 
@@ -14,7 +14,7 @@ Where a counterexample was fixed, the Result column says where. The same test re
 Tests:
 
 - New tests are in `invariants_test.go` in each package.
-- Failing tests for code this change did not edit are in `counterexamples_test.go`, behind the `counterexamples` build tag.
+- Regression tests for counterexamples that were fixed later are in `regressions_test.go`.
 - Exhaustive alphabets are written as lists of symbols, where one symbol can be several characters. Shortlex enumeration means the first failure reported is a minimal one.
 
 ## Results
@@ -38,15 +38,15 @@ Tests:
 | A path that is returned is canonical and inside the resolved base dir, and it is accepted exactly when its symlink-resolved target is inside | attachments.go `resolveAttachmentPath` | exhaustive-bounded | holds: on one fixture, every relative path of <=4 tokens over 12 path tokens (including `..`, `.`, symlinks to outside, to the parent, to base itself, loops, a dangling link, `..foo.txt`). Also every path of <=3 tokens under 4 absolute prefixes, and under an unresolved symlinked base. 32,044 calls, 1,178 accepted, 0 escapes. A symlinked base passed unresolved accepts nothing | TestInvariantResolveAttachmentPathStaysInsideBase |
 | `Start+2 <= cursor <= End <= len(runes)`, the prefix is right, the new cursor is in `[0, len(runes(next))]`, text outside `[Start,End)` is kept, and `@[value]` is inserted at the cursor. All indices are rune indices | attachments.go `activeAttachmentCompletion`, `insertAttachmentValue` | exhaustive-bounded | holds: 55,987 strings of <=6 symbols over {`@ [ ] a 日 😀`}, cursors -1..n+1 (492,687 pairs), 2 suggestions | TestInvariantAttachmentCompletionInsert |
 | The completion range never swallows a later `@[` token | attachments.go `activeAttachmentCompletion` | counterexample | violated by `@[@[]` with cursor 2; fixed in attachments.go | TestInvariantAttachmentCompletionInsert, TestInvariantAttachmentCompletionKeepsLaterToken |
-| The inserted token parses back to the suggestion | attachments.go | counterexample | violated by a file named `a]b.txt`; needs an owner decision (token grammar) | TestCounterexampleAttachmentSuggestionWithBracket (tagged) |
+| The inserted token parses back to the suggestion | attachments.go | counterexample | violated by a file named `a]b.txt`; fixed: names containing `]` are no longer offered, since `@[...]` cannot express them | TestCounterexampleAttachmentSuggestionWithBracket |
 | A valid UTF-8 file over 24 KB is accepted and cut on a rune boundary | attachments.go `loadAttachedFile` | counterexample | violated whenever the 24 KB cut lands inside a rune; fixed in attachments.go | TestInvariantLoadAttachedFileTruncatesOnRuneBoundary |
 | Total attachment bytes <= 96 KB, and one file counts once however it is spelled | attachments.go | proof-by-construction | holds | TestInvariantAttachmentTotalBytesBounded |
 | `newerReleaseAvailable` is a strict weak order (irreflexive, asymmetric, transitive, with transitive incomparability). It agrees with lexicographic (major, minor, patch) and treats unparsable strings as a bottom class | update.go | exhaustive-bounded | holds: 391 strings (every version with major, minor and patch in 0..3, each with or without `v` and with suffix none, `-rc1` or `+build.7`, plus 7 others), 152,881 pairs, 59,776,471 triples | TestInvariantNewerReleaseAvailableStrictWeakOrder |
 | `split(join(tokens, sep)) == tokens` for tokens without quotes, backslash or whitespace | clipboard.go `splitCommandLine` | exhaustive-bounded | holds: 75,895 lists of <=3 tokens of 1 or 2 symbols over {`a - 日 = / 😀`}, x 4 separators | TestInvariantSplitCommandLineRoundTrip |
 | Quoting a non-empty token with no quote char and no backslash keeps it | clipboard.go | exhaustive-bounded | holds: 18,660 tokens of <=5 symbols over {`a`, space, tab, `'`, `"`, `日`, `-`} | TestInvariantSplitCommandLineQuotedToken |
 | Unterminated quote is an error, and only then (no backslash) | clipboard.go | exhaustive-bounded | holds: 87,381 strings of <=8 symbols over {`a`, space, `'`, `"`} | TestInvariantSplitCommandLineUnterminatedQuote |
-| Quoting keeps backslashes | clipboard.go | counterexample | violated by `'a\b'`; needs an owner decision (quoting rules) | TestCounterexampleSplitCommandLineBackslashInQuotes (tagged) |
-| Quoting keeps the empty token | clipboard.go | counterexample | violated by `prog ""`; needs an owner decision | TestCounterexampleSplitCommandLineEmptyQuotedArg (tagged) |
+| Quoting keeps backslashes | clipboard.go | counterexample | violated by `'a\b'`; fixed in clipboard.go with POSIX rules (single quotes literal, inside double quotes a backslash escapes only `"` and `\`) | TestCounterexampleSplitCommandLineBackslashInQuotes |
+| Quoting keeps the empty token | clipboard.go | counterexample | violated by `prog ""`; fixed in clipboard.go | TestCounterexampleSplitCommandLineEmptyQuotedArg |
 | `Search` never returns an error for any query string | history/history.go `buildFTSQuery`, `Search` | counterexample | violated by `"` (and `*`, `-`, `:`, `(`, `^`, `+`, `{`, NUL); fixed in history/history.go; after the fix 4,369 queries pass on a real FTS5 store, and a bare CJK query still finds its record | TestInvariantSearchNeverErrors |
 | `buildFTSQuery` returns either prefix terms joined by AND or one quoted FTS5 string with no NUL | history/history.go | exhaustive-bounded | holds after the fix: 4,369 queries of <=3 symbols over {`a " * - : ( ^ +`, space, `é 日`, NUL, `_ AND NEAR '`} | TestInvariantSearchNeverErrors |
 | `Thread(id)` is ordered root to leaf, the root has no parent, and each `ParentID` is the previous `ID`. Any parent cycle gives an error | history/history.go | exhaustive-bounded | holds: all 625 parent functions on 4 records (self loops and every cycle shape included), 2,500 Thread calls | TestInvariantThreadParentChains |
@@ -56,18 +56,15 @@ Tests:
 | `uniqueNonEmpty` never panics, and returns the first occurrences, capped at limit when limit > 0 | context/detectors.go | counterexample | violated: any limit < 0 panics; fixed in context/detectors.go; after the fix 1,555 lists x limits -2..5 pass | TestInvariantUniqueNonEmpty |
 | `DetectContext` terminates | context/context.go | proof-by-construction | holds | (none) |
 | `normalize` is idempotent, and `normalize(DefaultConfig()) == DefaultConfig()` except `HistoryDBPath` | config.go (report only) | proof-by-construction | holds; exhaustive check of 23,040 configs agrees | TestInvariantConfigNormalizeIdempotent |
-| `writeConfigFile` + `loadConfigFile` round-trips printable values, history fields excluded | config.go, setup.go (report only) | exhaustive-bounded | holds: 931 single-field configs, 7 string fields, values of <=2 symbols over {`a " \ é 😀`, space, LF, tab, `# '`, NBSP} | TestInvariantConfigRoundTripExceptHistory |
-| Round trip keeps `history_enabled` and `history_db_path` | setup.go `renderConfigTOML` (report only) | counterexample | violated: `history_enabled = false` comes back true; needs an owner fix | TestCounterexampleConfigRoundTripHistoryFields (tagged) |
-| Round trip of any value that writes successfully | setup.go `renderConfigTOML` (report only) | counterexample | violated by `browser = "\x01"`; the config then fails to load; needs an owner fix | TestCounterexampleConfigRoundTripControlCharacters (tagged) |
-| `/toggle` and `/mode` do not write env-only secrets to disk | app.go (report only) | counterexample | violated; needs an owner fix | TestCounterexampleToggleThemePersistsEnvSecrets, TestCounterexampleModeCommandPersistsEnvSecrets (tagged) |
-| `chatCompletionsURL` builds the provider's endpoint | llm/openai.go (report only) | counterexample | violated for bases whose version segment is not last; needs an owner fix | TestCounterexampleChatCompletionsURLVersionNotLast (tagged), TestInvariantChatCompletionsURLKnownBases |
-| `validateBaseURL` accepts plain http only for localhost, `*.local`, and loopback, private or link-local IPs | llm/http_client.go (report only) | proof-by-construction | holds (see notes for hosts that are rejected) | TestInvariantValidateBaseURLLocalHTTP |
-| `lipgloss.Width(out) <= w` and valid UTF-8, for w in 0..12 | app.go `truncateForHeader` (report only) | counterexample | violated by `日`, w=1; 6,260 of 36,413 pairs fail | TestCounterexampleTruncateForHeaderWidth (tagged) |
-| same | input_suggestions.go `truncateSuggestionLine` (report only) | counterexample | violated by `日`, w=1, which gives invalid UTF-8; 7,081 of 36,413 pairs fail | TestCounterexampleTruncateSuggestionLineWidth (tagged) |
-| same | ui/summary.go `truncate` (report only) | counterexample | violated by `日`, w=1; 6,260 of 36,413 pairs fail | TestCounterexampleTruncateWidth (tagged) |
-| same | ui/text.go `truncateWidth` (report only) | counterexample | violated by `☺` U+FE0F `a`, w=2; 2,093 of 36,413 pairs fail | TestCounterexampleTruncateWidthVariationSelector (tagged) |
-| same, plus `padRightWidth` and `padLeftWidth` give exactly w cells, on an alphabet without variation selectors | ui/text.go (report only) | exhaustive-bounded | holds: 2,801 strings of <=4 symbols over {`a`, `é`, `e`+U+0301, `日`, `😀`, a ZWJ pair, a flag}, w in 0..12 | TestInvariantTruncateWidthFits |
-| `parseSlashInput` agrees with the `strings.Fields` split that `executeSlashCommand` uses | input_suggestions.go (report only) | counterexample | violated on 1,736 of 19,608 inputs; minimal `//` U+00A0 | TestCounterexampleParseSlashInputMatchesFields (tagged) |
+| `writeConfigFile` + `loadConfigFile` round-trips every field, including history, provider, model, base_url, `[keys]` and the legacy keys | config.go | exhaustive-bounded | holds after the fixes below: single-field configs over 11 string fields, values of <=2 symbols over {`a " \ é 😀`, space, LF, tab, `# '`, NBSP} | TestInvariantConfigRoundTrip |
+| Round trip keeps `history_enabled` and `history_db_path` | setup.go `renderConfigTOML` (report only) | counterexample | violated: `history_enabled = false` came back true; fixed in config.go, which now writes both keys. A second loss found while adapting the test: legacy `openai_*`/`ollama_*` values were dropped on rewrite; also fixed | TestCounterexampleConfigRoundTripHistoryFields |
+| Round trip of any value that writes successfully | setup.go `renderConfigTOML` (report only) | counterexample | violated by `browser = "\x01"`; fixed: values are written as TOML basic strings (`\uXXXX` for controls) and invalid UTF-8 is rejected at write time | TestCounterexampleConfigRoundTripControlCharacters |
+| `/toggle` and `/mode` do not write env-only secrets to disk | commands.go, config.go | counterexample | violated; fixed: config writes re-read the file and change one field (`updateConfigFile`) | TestCounterexampleToggleThemePersistsEnvSecrets, TestCounterexampleModeCommandPersistsEnvSecrets, TestUpdateConfigFileKeepsFileValuesAndSkipsEnvSecrets |
+| The chat endpoint URL is the provider's endpoint | llm/client.go `endpointURL` | counterexample | violated for bases whose version segment is not last (Gemini `/v1beta/openai`, DeepInfra `/v1/openai`); fixed: a version segment anywhere in the path is kept | TestEndpointURLHandlesVersionSegments, TestInvariantChatCompletionsURLKnownBases |
+| `validateBaseURL` accepts plain http only for hosts on this machine or a private network: localhost, `*.local`, single-label names, and loopback, private, link-local, CGNAT or unspecified IPs | llm/http_client.go | proof-by-construction | holds; widened on purpose so compose services, Tailscale and `OLLAMA_HOST=0.0.0.0` work | TestInvariantValidateBaseURLLocalHTTP |
+| `lipgloss.Width(out) <= w` and valid UTF-8, for w in 0..12 | app.go `truncateForHeader`, input_suggestions.go `truncateSuggestionLine`, ui `truncate`, ui `truncateWidth` | counterexample | violated by `日` at w=1 (and `☺` U+FE0F `a` at w=2 for `truncateWidth`); fixed by deleting all four and using one grapheme-aware `ui.Truncate` (x/ansi) | TestInvariantTruncateWidthFits |
+| `ui.Truncate` fits w and `ui.PadRight` gives exactly w cells, including variation selectors, ZWJ sequences and flags | ui/theme.go | exhaustive-bounded | holds: strings of <=4 symbols over {`a`, `é`, `e`+U+0301, `日`, `😀`, `☺`+U+FE0F, `👨`+ZWJ+`👩`, a flag}, w in 0..12 | TestInvariantTruncateWidthFits |
+| `parseSlashInput` agrees with the `strings.Fields` split that `runSlashCommand` uses | commands.go | counterexample | violated on 1,736 of 19,608 inputs, minimal `//` U+00A0; fixed by deriving it from `strings.Fields`; all 19,608 pass | TestCounterexampleParseSlashInputMatchesFields |
 
 Width-check domain: 2,801 strings of <=4 symbols over {`a`, `é`, `e`+U+0301, `日`, `😀`, `☺`+U+FE0F, `👨`+ZWJ+`👩`}, times w in 0..12, which is 36,413 pairs. The check covers valid UTF-8 input only: `lipgloss.Width("\xff")` is 0.
 
@@ -184,7 +181,7 @@ Each note gives the minimal input, what was observed, what was expected, and the
    - Expected: `@[main.go] explain @[b.go]`.
    - Fixed in attachments.go: the forward scan for `]` stops at the next `@[`.
 
-5. **Attachment name containing `]`** (attachments.go, needs an owner decision)
+5. **Attachment name containing `]`** (fixed; see the table)
    - Input: the project has a file `a]b.txt`, and `listLocalFiles` offers it.
    - Observed: inserting it gives `@[a]b.txt] `. `prepareAttachedFiles` then parses the token as `a` and fails with `lstat .../a: no such file or directory`.
    - Expected: `a]b.txt` is attached.
@@ -196,12 +193,12 @@ Each note gives the minimal input, what was observed, what was expected, and the
    - Expected: the file is attached, truncated to 24,575 bytes.
    - Fixed in attachments.go: the cut backs off at most 3 bytes to a rune start. A file of only continuation bytes is still rejected.
 
-7. **splitCommandLine backslash** (clipboard.go, needs an owner decision)
+7. **splitCommandLine backslash** (fixed; see the table)
    - Input: `'a\b'`. Observed: `["ab"]`. Expected (POSIX single quotes): `["a\b"]`.
    - A Windows path such as `"C:\Program Files\Chrome\chrome.exe" --new-window` becomes `C:Program FilesChromechrome.exe`. This affects the `browser` setting on Windows.
    - Unquoted backslashes are escapes by design, so this needs a decision on the quoting rules.
 
-8. **splitCommandLine empty argument** (clipboard.go, needs an owner decision)
+8. **splitCommandLine empty argument** (fixed; see the table)
    - Input: `prog ""`. Observed: `["prog"]`. Expected: `["prog", ""]`.
    - Low impact for a browser command.
 
@@ -227,25 +224,25 @@ Each note gives the minimal input, what was observed, what was expected, and the
     - Input: `uniqueNonEmpty(nil, -2)`. Observed: `panic: makeslice: cap out of range`. Expected: no panic; limit <= 0 means no limit, as the loop already treats it.
     - Fixed in context/detectors.go: the capacity is clamped at 0. The only caller passes 15, so this was latent.
 
-13. **Config loses history settings** (setup.go, needs an owner fix)
+13. **Config loses history settings** (fixed; see the table)
     - Input: `writeConfigFile` with `HistoryEnabled=false` and `HistoryDBPath="/custom/history.db"`, then `loadConfigFile`.
     - Observed: `history_enabled=true`, and the path is reset to `~/.config/seek/history.db`. Expected: false, and the custom path.
     - `renderConfigTOML` writes neither key. The setup wizard, `/toggle` and `/mode` all call `writeConfigFile`. So a user who turned history off by editing the file has it silently turned back on.
 
-14. **Config escapes are not TOML** (setup.go, needs an owner fix)
+14. **Config escapes are not TOML** (fixed; see the table)
     - Input: `Browser = "\x01"`.
     - Observed: the file contains `browser = "\x01"`, and `loadConfigFile` fails with `invalid escape in string '\x'`. `LoadConfig` at startup fails the same way.
     - The same happens for DEL, BEL (`\a`), VT (`\v`), ESC and invalid UTF-8 (`\xff`).
     - Expected: what is written loads back, or the write is refused.
     - Fix direction: encode with the TOML library, or emit `\uXXXX`.
 
-15. **Env secrets written to disk** (app.go, needs an owner fix)
+15. **Env secrets written to disk** (fixed; see the table)
     - Input: `TAVILY_API_KEY` and `OPENAI_API_KEY` set only in the environment, and a config file without keys. Then `/toggle` or `/mode learning`.
     - Observed: `config.toml` now contains both keys in plain text. Expected: env-only values stay out of the file.
     - Cause: `m.config` comes from `LoadConfig`, which has already merged `applyEnvOverrides`. `toggleThemePreference` and `applySessionConfigAndSave` write that config back.
     - By the same code path, other env and flag overrides would be persisted too (`OLLAMA_HOST`, `OPENAI_BASE_URL`, `SEEK_FORMAT`, `SEEK_THEME`, `--backend`, `--model`). That follows from the code; only the two keys were tested.
 
-16. **chatCompletionsURL with a non-final version segment** (llm/openai.go, needs an owner fix)
+16. **chatCompletionsURL with a non-final version segment** (fixed; see the table)
     - Input `https://generativelanguage.googleapis.com/v1beta/openai`:
       - observed `.../v1beta/openai/v1/chat/completions`;
       - expected `.../v1beta/openai/chat/completions`.
@@ -255,7 +252,7 @@ Each note gives the minimal input, what was observed, what was expected, and the
     - The expected URLs are taken from the providers' OpenAI-compatible documentation and were not checked against the live services from here.
     - The default Groq base, OpenRouter, Together and OpenAI are built correctly.
 
-17. **Width truncation** (app.go, input_suggestions.go, ui/, needs an owner fix)
+17. **Width truncation** (fixed; see the table)
     - `truncateForHeader` and `ui.truncate`:
       - Minimal input: `日`, w=1 gives `日`, 2 cells.
       - For w > 3 they keep `w-3` runes plus `...`, so `日本語日本` at w=5 gives `日本...`, 7 cells.
@@ -268,7 +265,7 @@ Each note gives the minimal input, what was observed, what was expected, and the
       - It holds on the tested alphabet without variation selectors.
     - Fix direction: walk graphemes with the same width function that `lipgloss.Width` uses.
 
-18. **parseSlashInput and strings.Fields** (input_suggestions.go, needs an owner fix)
+18. **parseSlashInput and strings.Fields** (fixed; see the table)
     - Minimal input: `//` U+00A0. Observed: command `/` and argument U+00A0, while `strings.Fields` gives `["/"]`.
     - Readable inputs:
       - `/ mode` gives command `mode` and argument `mode`.
@@ -276,15 +273,28 @@ Each note gives the minimal input, what was observed, what was expected, and the
     - Cause: the code trims only ASCII space and tab, `TrimPrefix(withoutSlash, fields[0])` fails when a space follows the slash, and the "argument complete" test looks only for ASCII space.
     - Impact is limited to the suggestion list, because `executeSlashCommand` uses `strings.Fields`.
 
+## Interface, streaming and rendering
+
+| Invariant | Where | Method | Result | Test name |
+|---|---|---|---|---|
+| Streaming then finishing prints exactly what printing the finished answer once would: no block is printed that the final answer changes or strips | transcript.go `answerBlocks`, `collectInline` | proof-by-construction plus exhaustive-bounded | proof: `splitMarkdownBlocks` scans left to right and closes block i only on the first character of an unindented line after blank lines outside a fence, so in any prefix every block but the last is final; a block opening a sources section is held back until the end. Checked at every byte cut of a corpus answer with lists, an indented continuation, a fence with a blank line and a `**Sources:**` tail. Found a counterexample on the way: `**Sources:**` (colon inside the bold) was never stripped by `sanitizeAssistantResponse`; fixed in the regex | TestInlineStreamingPrintsOnlyFinalBlocks, TestSanitizeAssistantResponse |
+| Every rendered markdown line is at most the width (for width >= 2, the widest grapheme), has no trailing whitespace, and keeps the source words in order | ui/markdown.go | exhaustive-bounded plus fuzz-evidence | holds: 11 corpus documents (tables, CJK, emoji, ZWJ, links, nested lists, fences) at every width 2..60, plus 3,000 random documents over 23 markdown tokens | TestRenderMarkdownLinesFitWidth, TestRenderMarkdownRandomInputsFitWidth, TestRenderMarkdownKeepsWordsInOrder |
+| Only http(s) links become OSC 8 hyperlinks, and link targets contain no control characters | ui/markdown.go `safeHyperlink`, transcript.go `sourceRow` | proof-by-construction | holds | TestRenderMarkdownStylesAndLinks |
+| A stream batch never drops its terminal event (done or error) and never merges events past it | session.go `waitForStream` | proof-by-construction | holds: the drain loop stops at the first terminal event | TestStreamBatchCarriesTerminalEvent |
+| `phase` is a single enum, so "searching", "reading" and "writing" can never hold together; the old three booleans could | model.go | proof-by-construction | holds by type | (none) |
+| Every view fits the terminal (lines <= width, line count <= height) in both modes, at 42x16, 80x24 and 120x40, while idle, typing a command, streaming, done and with sources focused | view.go | exhaustive-bounded | holds for those 30 states | TestViewsFitTerminal |
+| An older flash timer never clears a newer message | model.go `flashFor` | counterexample | violated before: any `flashClearMsg` cleared the current message; fixed with a sequence number | TestOlderFlashTimerDoesNotClearNewerFlash |
+| A history save that finishes after `/new` or `/resume` never lands on the new chat | session.go, model.go | counterexample | violated before (saves were keyed by turn index only); fixed with a chat generation number | TestStaleHistorySaveIsIgnoredAfterNewChat |
+| A failed turn in the middle of a chat does not cut the saved thread | session.go `saveTurnToHistoryCmd` | counterexample | violated before: the next turn was saved without a parent, so `--resume` lost earlier turns; fixed by linking to the closest saved turn | TestFollowUpAfterFailedTurnStillLinksThread |
+| A provider key is only sent to the provider it belongs to | config.go `resolveModel`, `[keys]` | proof-by-construction | holds: keys are looked up by provider name; legacy `openai_api_key` is used only on the legacy path | TestResolveModelOrder |
+| `--last-error` only runs a command file you own that others cannot write | pipe.go, fileowner_unix.go | counterexample | violated before: any user who could create the file in a shared temp dir chose the command; fixed | TestLastErrorRefusesUntrustedCommandFile |
+| Streaming cost per token stays under 1 ms at 3 KB and 12 KB, inline and full screen | session.go, transcript.go, view.go | measurement | 12 KB went from 153 ms to 31 µs (full screen) and 94 µs (inline) per token; 3 KB from 15.6 ms to 25 to 41 µs | TestStreamingRenderBudget |
+
 ## Other observations (not violations)
 
 - **Pre-release suffixes.** `newerReleaseAvailable` ignores pre-release and build suffixes, so `v1.2.3-rc1` is never offered `v1.2.3`. That differs from SemVer 2.0 precedence, but `update_test.go` pins it on purpose for `-dev`.
 - **Unparsable current version.** An unparsable current version always reports an update, so a build with a non-semver version string always sees an update notice and `seek update` reinstalls. The default `version` in main.go is `v1.3.0`, so default builds are not affected.
-- **validateBaseURL rejections.** Some plain-http hosts are rejected that users might expect to work:
-  - single-label hosts such as a compose service name: `http://ollama:11434`;
-  - shared address space 100.64.0.0/10, which Tailscale uses;
-  - `0.0.0.0`.
-- **validateBaseURL default scheme.** A scheme-less `192.168.1.5:11434` gets `https://`, the scheme of the default URL.
+- **validateBaseURL hosts.** Single-label hosts (`http://ollama:11434`), 100.64.0.0/10 (Tailscale) and `0.0.0.0` used to be rejected; they are now accepted as local. A scheme-less private host such as `192.168.1.5:11434` now gets `http://`, the way `OLLAMA_HOST` is usually written.
 - **Thread depth.** `Thread` refuses chains longer than 200 records with "history thread is too deep".
 - **Bidi and zero-width characters.** `sanitizeTerminalText` does not remove bidi controls (U+202E) or zero-width characters. That is outside the stated invariant.
 - **Spaces in URL queries.** `validateExternalURL` can return a URL with a raw space inside the query (`http://a?b c`). It is passed as one argv element, not through a shell.

@@ -141,3 +141,13 @@ func TestSurfaceInstallScriptsMatch(t *testing.T) {
 		}
 	}
 }
+
+func TestSurfaceConfigExampleLoads(t *testing.T) {
+	cfg, err := loadConfigFile("config.example.toml")
+	if err != nil {
+		t.Fatalf("config.example.toml does not load: %v", err)
+	}
+	if cfg.Provider != "openrouter" || cfg.Display != "inline" || len(cfg.Keys) != 0 {
+		t.Fatalf("unexpected example config %+v", cfg)
+	}
+}

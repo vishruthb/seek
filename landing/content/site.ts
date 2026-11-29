@@ -19,7 +19,7 @@ export const links = {
 export const meta = {
   title: "seek | Search the web from your terminal",
   description:
-    "seek is a terminal search app. It detects your project stack, attaches local files with @[file], saves history locally, and answers with the LLM backend you choose.",
+    "seek is a terminal search app. It detects your project stack, attaches local files with @[file], saves history locally, and answers with the model provider you choose.",
   ogDescription:
     "Search the web from your terminal with your project as context.",
   url: "https://seekcli.vercel.app/",
@@ -45,7 +45,7 @@ export const copyButton = {
 
 export const hero = {
   headline: "Search the web from your terminal with your project as context.",
-  lede: "seek detects your stack, reads the files you attach with `@[file]`, and streams a cited answer from the LLM you choose.",
+  lede: "seek detects your stack, reads the files you attach with `@[file]`, and streams a cited answer from the model you choose into your scrollback.",
   primary: { label: "Install", href: "#install" } satisfies Link,
   secondary: { label: "View on GitHub", href: links.github } satisfies Link,
 };
@@ -69,82 +69,58 @@ export type TerminalLine = TerminalSpan[];
 
 export const terminalLabel = "Example seek session";
 
+// Taken from a real inline session (openrouter/free, no Tavily key set).
 export const terminalLines: TerminalLine[] = [
   [
-    { text: "~/work/my-chi-api $ ", tone: "mute" },
+    { text: "~/work/api $ ", tone: "mute" },
     { text: "seek ", tone: "command" },
-    {
-      text: '"add chi middleware around @[internal/http/server.go]"',
-      tone: "string",
-    },
+    { text: '"what is a goroutine leak and how do I find one?"', tone: "string" },
+  ],
+  [
+    { text: "› ", tone: "command" },
+    { text: "what is a goroutine leak and how do I find one?", tone: "strong" },
   ],
   [],
   [
-    { text: "seek", tone: "strong" },
-    { text: "  go/chi", tone: "mute" },
+    { text: "A ", tone: "default" },
+    { text: "goroutine leak", tone: "strong" },
+    { text: " is when goroutines stay blocked after they should have exited, so ", tone: "default" },
+    { text: "runtime.NumGoroutine()", tone: "string" },
+    { text: " keeps growing.", tone: "default" },
   ],
   [],
-  [
-    { text: "The current project already looks like a ", tone: "default" },
-    { text: "Go / Chi", tone: "strong" },
-    {
-      text: " service, and the attached file shows where the router is wired up ",
-      tone: "default",
-    },
-    { text: "[FILE 1]", tone: "cite" },
-    { text: ".", tone: "default" },
-  ],
-  [],
-  [
-    {
-      text: "Add the middleware at router construction time so every request passes through the same chain before your handlers run ",
-      tone: "default",
-    },
-    { text: "[1][2]", tone: "cite" },
-    { text: ".", tone: "default" },
-  ],
+  [{ text: "Short list to find one:", tone: "default" }],
   [],
   [
     { text: "1. ", tone: "mute" },
-    { text: "Create a middleware function with the standard ", tone: "default" },
-    { text: "func(http.Handler) http.Handler", tone: "strong" },
-    { text: " shape.", tone: "default" },
+    { text: "Baseline: capture ", tone: "default" },
+    { text: "runtime.NumGoroutine()", tone: "string" },
+    { text: " before and after load.", tone: "default" },
   ],
   [
     { text: "2. ", tone: "mute" },
-    { text: "Register it with ", tone: "default" },
-    { text: "r.Use(...)", tone: "strong" },
-    {
-      text: " close to where the router is assembled in the attached file.",
-      tone: "default",
-    },
+    { text: "Dump: use ", tone: "default" },
+    { text: 'pprof.Lookup("goroutine").WriteTo', tone: "string" },
+    { text: ".", tone: "default" },
   ],
   [
     { text: "3. ", tone: "mute" },
-    {
-      text: "Keep auth, logging, and recovery ordered from broadest to most specific so the chain stays predictable.",
-      tone: "default",
-    },
+    { text: "Inspect: run ", tone: "default" },
+    { text: "go tool pprof", tone: "string" },
+    { text: " and look for blocking stacks.", tone: "default" },
+  ],
+  [
+    { text: "4. ", tone: "mute" },
+    { text: "Test: use ", tone: "default" },
+    { text: "go.uber.org/goleak", tone: "string" },
+    { text: " in integration tests.", tone: "default" },
   ],
   [],
-  [{ text: "Sources + file context", tone: "strong" }],
   [
-    { text: "[1] ", tone: "cite" },
-    { text: "Chi middleware guide  ", tone: "default" },
-    { text: "go-chi.io", tone: "mute" },
+    { text: "› ", tone: "command" },
+    { text: "Ask anything", tone: "mute" },
   ],
-  [
-    { text: "[2] ", tone: "cite" },
-    { text: "net/http middleware patterns  ", tone: "default" },
-    { text: "pkg.go.dev", tone: "mute" },
-  ],
-  [
-    { text: "[FILE 1] ", tone: "cite" },
-    { text: "internal/http/server.go  ", tone: "default" },
-    { text: "attached locally", tone: "mute" },
-  ],
-  [],
-  [{ text: "j/k scroll  tab sources  f follow-up  @[file] attach", tone: "mute" }],
+  [{ text: "ctrl+o full screen  openrouter/free  go/chi", tone: "mute" }],
 ];
 
 export type Feature = {
@@ -161,7 +137,7 @@ export const features = {
     },
     {
       title: "Attach local files inline",
-      text: "Type `@[` and seek suggests files from the current directory. seek reads attached files locally and sends them to your LLM with the search results.",
+      text: "Type `@[` and seek suggests files from the current directory. seek reads attached files locally and sends them to your model with the search results.",
     },
     {
       title: "Pipe errors in",
@@ -172,28 +148,43 @@ export const features = {
       text: "seek saves every answer to a local SQLite database with full-text search. Reopen a past chat with `seek --resume`.",
     },
     {
-      title: "Keyboard-first",
-      text: "Scroll with `j` and `k`, switch to sources with `tab`, and change settings mid-session with slash commands.",
+      title: "Inline or full screen",
+      text: "Answers print into your scrollback, so they stay after you quit. `ctrl+o` opens a full-screen reader with sources and find.",
     },
     {
-      title: "Local or hosted backends",
-      text: "Keep the answer step on your machine with Ollama, or use a hosted API. Switch mid-session with `/backend`.",
+      title: "Bring any model",
+      text: "Use your own key with OpenRouter, Groq, Cerebras, Hugging Face and more, or a local model. Switch mid-session with `/provider` and `/model`.",
     },
   ] satisfies Feature[],
 };
 
-// Answer backends that work today. Add names to this array.
+// Model providers with a preset in llm/providers.go. Add names to this array.
 export const providers: string[] = [
-  "Ollama",
-  "Groq",
   "OpenRouter",
+  "Groq",
+  "Cerebras",
   "Together",
+  "Fireworks",
+  "DeepInfra",
+  "Hugging Face",
+  "NVIDIA",
+  "SambaNova",
+  "Novita",
+  "Hyperbolic",
+  "Mistral",
+  "DeepSeek",
+  "xAI",
+  "OpenAI",
+  "Ollama",
+  "LM Studio",
+  "llama.cpp",
+  "vLLM",
   "any OpenAI-compatible API",
 ];
 
 export const providersSection = {
-  heading: "Answer backends",
-  note: "Search runs on Tavily. In `seek --setup`, pick `ollama` to answer locally or `openai` for any hosted, OpenAI-compatible API.",
+  heading: "Model providers",
+  note: "Export a provider key such as `OPENROUTER_API_KEY` and seek uses it, or pick one in `seek --setup`. `seek --models` lists free models first. Web search runs on Tavily; without a Tavily key, seek answers from the model alone.",
 };
 
 export type KeyRow = {
@@ -212,14 +203,25 @@ export const keybindings = {
   actionColumn: "Action",
   groups: [
     {
-      name: "Answer",
+      name: "Inline",
+      rows: [
+        { key: "enter", action: "Ask, or ask a follow-up" },
+        { key: "↑", action: "Edit the last question" },
+        { key: "esc", action: "Stop an answer or clear the input" },
+        { key: "ctrl+o", action: "Open the full-screen reader" },
+        { key: "ctrl+r", action: "Retry after an error" },
+        { key: "ctrl+c", action: "Quit" },
+      ],
+    },
+    {
+      name: "Full screen",
       rows: [
         { key: "j / k", action: "Scroll the answer" },
         { key: "tab", action: "Switch to sources" },
-        { key: "f", action: "Open follow-up input" },
-        { key: "/", action: "Search within the answer" },
-        { key: "y", action: "Copy the full answer" },
-        { key: "Y", action: "Copy a fenced code block" },
+        { key: "f", action: "Ask a follow-up" },
+        { key: "/", action: "Find in the answer" },
+        { key: "y / Y", action: "Copy the answer or a code block" },
+        { key: "q", action: "Back to inline" },
       ],
     },
     {
@@ -235,17 +237,9 @@ export const keybindings = {
       name: "Input",
       rows: [
         { key: "@[file]", action: "Attach a local file" },
+        { key: "/", action: "Open commands" },
         { key: "↑ / ↓", action: "Pick a suggestion" },
-        { key: "/history", action: "Search local history" },
-        { key: "/context", action: "Show or toggle the detected stack" },
-      ],
-    },
-    {
-      name: "Global",
-      rows: [
-        { key: "q", action: "Quit and restore the terminal" },
-        { key: "ctrl+c", action: "Quit immediately" },
-        { key: "ctrl+l", action: "Redraw the screen" },
+        { key: "/provider", action: "Switch model provider" },
       ],
     },
   ] satisfies KeyGroup[],
@@ -282,7 +276,7 @@ export const install = {
     },
     {
       title: "Run setup",
-      text: "You need a Tavily API key for search and one answer backend. The wizard writes `~/.config/seek/config.toml`.",
+      text: "Pick a model provider and paste its key, or choose a local model. Add a Tavily key for web search. The wizard writes `~/.config/seek/config.toml`.",
       code: "seek --setup",
     },
     {

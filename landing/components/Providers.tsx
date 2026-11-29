@@ -4,7 +4,7 @@ import { providers, providersSection } from "@/content/site";
 
 export default function Providers() {
   return (
-    <Section id="backends" heading={providersSection.heading}>
+    <Section id="providers" heading={providersSection.heading}>
       <p className="mt-4 max-w-2xl text-body-lg text-body">
         <InlineText text={providersSection.note} />
       </p>

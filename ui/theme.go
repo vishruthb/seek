@@ -7,45 +7,51 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// Palette is a soft pastel set used as foreground colors only. Seek never
-// paints the background, so it sits on whatever terminal theme you use.
+// Palette is "hanga", taken from Hiroshige's woodblock prints: sumi ink,
+// washi paper, shu vermilion, ai (Prussian) blue, kihada ochre, seiji
+// celadon and beni red. The colors are foregrounds only; seek never paints
+// the background, so it sits on whatever terminal theme you use. The
+// website uses the same values.
 type Palette struct {
 	Text      string
 	Muted     string
 	Faint     string
-	Accent    string
-	Accent2   string
-	Code      string
-	Success   string
+	Accent    string // shu vermilion: brand, prompt, selection
+	Accent2   string // ai blue: headings, links
+	Code      string // kihada ochre: inline and block code
+	Success   string // seiji celadon: subheadings, success
 	Warning   string
-	Error     string
-	Highlight string
+	Error     string // beni
+	Highlight string // background behind find matches
+	Ink       string // text drawn on a colored background
 }
 
 var palettes = map[string]Palette{
 	"dark": {
-		Text:      "#e8e4f0",
-		Muted:     "#9a95a8",
-		Faint:     "#4a4656",
-		Accent:    "#c8b6ff",
-		Accent2:   "#a6d0e4",
-		Code:      "#f2c6a0",
-		Success:   "#b5dcc0",
-		Warning:   "#f3dfa2",
-		Error:     "#f4a9b8",
-		Highlight: "#3a3450",
+		Text:      "#ece3cf",
+		Muted:     "#8f877a",
+		Faint:     "#4a443b",
+		Accent:    "#e66a4a",
+		Accent2:   "#86a9d8",
+		Code:      "#dcae62",
+		Success:   "#93c0a4",
+		Warning:   "#e8c46a",
+		Error:     "#ef7f8f",
+		Highlight: "#3a3228",
+		Ink:       "#1c1a17",
 	},
 	"light": {
-		Text:      "#2a2633",
-		Muted:     "#6f6a7d",
-		Faint:     "#d6d2de",
-		Accent:    "#6a55c8",
-		Accent2:   "#2f6f8f",
-		Code:      "#a0522d",
-		Success:   "#3d7a52",
-		Warning:   "#8a6a12",
-		Error:     "#b03a55",
-		Highlight: "#e9e4f7",
+		Text:      "#2a251f",
+		Muted:     "#6f675b",
+		Faint:     "#d6ccb8",
+		Accent:    "#b8452a",
+		Accent2:   "#2c5a8f",
+		Code:      "#8f6420",
+		Success:   "#3f7a5e",
+		Warning:   "#876812",
+		Error:     "#b03a50",
+		Highlight: "#efe5cf",
+		Ink:       "#f3ecdd",
 	},
 }
 
@@ -88,10 +94,10 @@ func LoadTheme(name string) Styles {
 		Warning: fg(p.Warning),
 		Error:   fg(p.Error),
 		Match:   lipgloss.NewStyle().Background(lipgloss.Color(p.Highlight)),
-		Current: lipgloss.NewStyle().Background(lipgloss.Color(p.Accent)).Foreground(lipgloss.Color(palettes["light"].Text)),
+		Current: lipgloss.NewStyle().Background(lipgloss.Color(p.Code)).Foreground(lipgloss.Color(p.Ink)),
 		Markdown: &MarkdownTheme{
-			Heading:    fg(p.Accent),
-			Subheading: fg(p.Accent2),
+			Heading:    fg(p.Accent2),
+			Subheading: fg(p.Success),
 			Code:       fg(p.Code),
 			CodeLabel:  fg(p.Muted),
 			Link:       fg(p.Accent2).Underline(true),

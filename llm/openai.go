@@ -22,9 +22,14 @@ type OpenAI struct {
 }
 
 type openAIRequest struct {
-	Model    string    `json:"model"`
-	Messages []Message `json:"messages"`
-	Stream   bool      `json:"stream"`
+	Model          string                `json:"model"`
+	Messages       []Message             `json:"messages"`
+	Stream         bool                  `json:"stream"`
+	ResponseFormat *openAIResponseFormat `json:"response_format,omitempty"`
+}
+
+type openAIResponseFormat struct {
+	Type string `json:"type"`
 }
 
 type openAIChunk struct {
@@ -61,15 +66,28 @@ func (o *OpenAI) Warmup(ctx context.Context) {
 }
 
 func (o *OpenAI) StreamChat(ctx context.Context, messages []Message, onToken StreamCallback) (string, error) {
+	return o.streamChat(ctx, messages, onToken, false)
+}
+
+// ChatJSON asks the model for a single JSON object using the API's JSON mode.
+func (o *OpenAI) ChatJSON(ctx context.Context, messages []Message) (string, error) {
+	return o.streamChat(ctx, messages, nil, true)
+}
+
+func (o *OpenAI) streamChat(ctx context.Context, messages []Message, onToken StreamCallback, jsonMode bool) (string, error) {
 	if strings.TrimSpace(o.apiKey) == "" {
 		return "", fmt.Errorf("No API key set for %s. Set openai_api_key in config or OPENAI_API_KEY env var.", o.providerName)
 	}
 
-	body, err := json.Marshal(openAIRequest{
+	request := openAIRequest{
 		Model:    o.model,
 		Messages: messages,
 		Stream:   true,
-	})
+	}
+	if jsonMode {
+		request.ResponseFormat = &openAIResponseFormat{Type: "json_object"}
+	}
+	body, err := json.Marshal(request)
 	if err != nil {
 		return "", err
 	}

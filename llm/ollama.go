@@ -21,9 +21,11 @@ type Ollama struct {
 }
 
 type ollamaRequest struct {
-	Model    string    `json:"model"`
-	Messages []Message `json:"messages"`
-	Stream   bool      `json:"stream"`
+	Model    string         `json:"model"`
+	Messages []Message      `json:"messages"`
+	Stream   bool           `json:"stream"`
+	Format   string         `json:"format,omitempty"`
+	Options  map[string]any `json:"options,omitempty"`
 }
 
 type ollamaResponse struct {
@@ -48,11 +50,28 @@ func (o *Ollama) Name() string {
 }
 
 func (o *Ollama) StreamChat(ctx context.Context, messages []Message, onToken StreamCallback) (string, error) {
-	body, err := json.Marshal(ollamaRequest{
+	return o.streamChat(ctx, messages, onToken, false)
+}
+
+// ChatJSON asks the model for a single JSON object using Ollama's JSON mode.
+func (o *Ollama) ChatJSON(ctx context.Context, messages []Message) (string, error) {
+	return o.streamChat(ctx, messages, nil, true)
+}
+
+func (o *Ollama) streamChat(ctx context.Context, messages []Message, onToken StreamCallback, jsonMode bool) (string, error) {
+	request := ollamaRequest{
 		Model:    o.model,
 		Messages: messages,
 		Stream:   true,
-	})
+	}
+	if jsonMode {
+		request.Format = "json"
+		// Editing plans read a pack of passages that does not fit Ollama's
+		// default context window; a silently truncated prompt loses the
+		// instructions or the evidence.
+		request.Options = map[string]any{"temperature": 0, "num_ctx": 8192}
+	}
+	body, err := json.Marshal(request)
 	if err != nil {
 		return "", err
 	}

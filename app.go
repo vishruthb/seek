@@ -1727,8 +1727,12 @@ func (m *model) statusMeta() string {
 }
 
 func (m *model) renderComposer() string {
+	// The status bar is replaced by the input while it is open, so a
+	// command's result is shown here instead.
 	state := ui.ComposerState{
-		Draft: strings.TrimSpace(m.followInput.Value()),
+		Draft:      strings.TrimSpace(m.followInput.Value()),
+		Notice:     m.flashText,
+		NoticeKind: m.flashKind,
 	}
 	if m.currentTurn >= 0 {
 		state.LastQuery = m.turns[m.currentTurn].Query
@@ -1897,6 +1901,9 @@ func (m *model) isPlainStartupState() bool {
 }
 
 func (m *model) startupNotice() string {
+	if strings.TrimSpace(m.flashText) != "" {
+		return strings.TrimSpace(m.flashText)
+	}
 	if strings.TrimSpace(m.updateAvailable) != "" {
 		return "Update available: " + strings.TrimSpace(m.updateAvailable) + ". Run `seek --update`."
 	}
@@ -1916,7 +1923,7 @@ func (m *model) executeSlashCommand(raw string) tea.Cmd {
 		m.setFollowInputValue("")
 		m.applyLayout()
 		m.refreshViewport(false)
-		return m.flash("Available: /new /resume /web /pull /corpus /engine /verify /backend /mode /model /depth /results /toggle /context /history /recent /stats /clear-history /show /help /exit", "warning")
+		return m.showOverlay(m.slashHelpMarkdown())
 	}
 
 	command := strings.ToLower(parts[0])
@@ -1955,10 +1962,7 @@ func (m *model) executeSlashCommand(raw string) tea.Cmd {
 		m.stopActiveRequest()
 		return tea.Quit
 	case "help":
-		m.setFollowInputValue("")
-		m.applyLayout()
-		m.refreshViewport(false)
-		return tea.Batch(m.followInput.Focus(), m.flash("Commands: /new, /resume, /web, /pull, /corpus, /engine, /verify, /backend, /mode, /model, /depth, /results, /toggle, /context, /history, /recent, /stats, /clear-history, /copy, /show, /help, /exit", "success"))
+		return m.showOverlay(m.slashHelpMarkdown())
 	case "web":
 		if len(args) != 1 {
 			return m.failSlashCommand("Usage: /web auto|always|never")
@@ -2559,6 +2563,17 @@ func (m *model) tryAutocompleteSlashCommand() bool {
 	return m.inputSuggestionMode == inputSuggestionSlash && m.acceptSelectedInputSuggestion()
 }
 
+// slashHelpMarkdown lists every command with what it does. It is built from
+// the same table the suggestion picker uses, so the two cannot drift apart.
+func (m *model) slashHelpMarkdown() string {
+	var b strings.Builder
+	b.WriteString("## Commands\n\n| command | what it does |\n| --- | --- |\n")
+	for _, spec := range m.filteredSlashCommands("") {
+		fmt.Fprintf(&b, "| `%s` | %s |\n", strings.ReplaceAll(spec.Usage, "|", "\\|"), spec.Description)
+	}
+	return b.String()
+}
+
 func (m *model) filteredSlashCommands(prefix string) []slashCommandSpec {
 	query := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(prefix, "/")))
 	all := []slashCommandSpec{
@@ -2582,6 +2597,7 @@ func (m *model) filteredSlashCommands(prefix string) []slashCommandSpec {
 		{Name: "clear-history", Usage: "/clear-history", Description: "delete all saved local history entries"},
 		{Name: "copy", Usage: "/copy", Description: "copy the full chat history including follow-ups"},
 		{Name: "show", Usage: "/show", Description: "show the active session configuration"},
+		{Name: "help", Usage: "/help", Description: "list every command"},
 		{Name: "exit", Usage: "/exit", Description: "exit seek"},
 	}
 

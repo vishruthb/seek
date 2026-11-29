@@ -30,6 +30,10 @@ type CodePreview struct {
 type ComposerState struct {
 	LastQuery string
 	Draft     string
+	// Notice is the result of the last command, shown in place of the hint
+	// line. NoticeKind is "success", "warning" or "error".
+	Notice     string
+	NoticeKind string
 }
 
 func RenderPlaceholder(styles Styles, width, height int, body string) string {
@@ -158,7 +162,20 @@ func RenderComposer(styles Styles, width, height int, state ComposerState) strin
 	if strings.TrimSpace(state.Draft) != "" {
 		lines = append(lines, styles.ComposerMeta.Width(innerWidth).Render("draft: "+truncate(state.Draft, innerWidth-8)))
 	}
-	lines = append(lines, styles.ComposerHint.Width(innerWidth).Render("/ for commands, @[file] to attach a file"))
+	if notice := strings.TrimSpace(state.Notice); notice != "" {
+		style := styles.ComposerHint
+		switch state.NoticeKind {
+		case "error":
+			style = styles.ErrorText
+		case "warning":
+			style = styles.WarningText
+		case "success":
+			style = styles.SuccessText
+		}
+		lines = append(lines, style.Width(innerWidth).Render(truncate(notice, innerWidth)))
+	} else {
+		lines = append(lines, styles.ComposerHint.Width(innerWidth).Render("/ for commands, @[file] to attach a file"))
+	}
 
 	body := strings.Join(lines, "\n")
 	return fitPanel(styles.ComposerPanel, width, height).Render(body)

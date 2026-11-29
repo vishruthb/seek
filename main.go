@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -34,29 +35,37 @@ func run() int {
 
 func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	var (
-		backendOverride string
-		modelOverride   string
-		depthOverride   string
-		formatOverride  string
-		resultsOverride int
-		historyQuery    string
-		projectFilter   string
-		printConfig     bool
-		runSetupWizard  bool
-		runUpdate       bool
-		printVersion    bool
-		showRecent      bool
-		showStats       bool
-		clearHistory    bool
-		useLastError    bool
-		resumeHistory   bool
-		openID          int64
+		providerOverride string
+		listModelsFlag   bool
+		inlineFlag       bool
+		fullscreenFlag   bool
+		backendOverride  string
+		modelOverride    string
+		depthOverride    string
+		formatOverride   string
+		resultsOverride  int
+		historyQuery     string
+		projectFilter    string
+		printConfig      bool
+		runSetupWizard   bool
+		runUpdate        bool
+		printVersion     bool
+		showRecent       bool
+		showStats        bool
+		clearHistory     bool
+		useLastError     bool
+		resumeHistory    bool
+		openID           int64
 	)
 
 	fs := flag.NewFlagSet("seek", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.StringVar(&backendOverride, "backend", "", "override the configured LLM backend (ollama or openai)")
-	fs.StringVar(&modelOverride, "model", "", "override the configured model for the active backend")
+	fs.StringVar(&providerOverride, "provider", "", "model provider: "+strings.Join(llmpkg.PresetNames(), ", ")+" or custom")
+	fs.StringVar(&modelOverride, "model", "", "model id for the active provider")
+	fs.BoolVar(&listModelsFlag, "models", false, "list the active provider's models (free ones first) and exit")
+	fs.BoolVar(&inlineFlag, "inline", false, "answer inline; finished answers stay in your scrollback")
+	fs.BoolVar(&fullscreenFlag, "fullscreen", false, "use the full-screen reader")
+	fs.StringVar(&backendOverride, "backend", "", "legacy: use the ollama_* or openai_* config keys (ollama or openai)")
 	fs.StringVar(&depthOverride, "depth", "", "override Tavily search depth (basic or advanced)")
 	fs.StringVar(&formatOverride, "format", "", "override the response format (concise, learning, explanatory, oneliner)")
 	fs.IntVar(&resultsOverride, "results", 0, "override Tavily max search results")
@@ -77,6 +86,16 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	}
 	if err := validateFlagOverrides(backendOverride, depthOverride, formatOverride); err != nil {
 		fmt.Fprintf(stderr, "seek: %v\n", err)
+		return 2
+	}
+	if provider := strings.ToLower(strings.TrimSpace(providerOverride)); provider != "" {
+		if _, ok := llmpkg.LookupPreset(provider); !ok && provider != llmpkg.CustomPreset {
+			fmt.Fprintf(stderr, "seek: unknown provider %q (use %s, or custom)\n", providerOverride, strings.Join(llmpkg.PresetNames(), ", "))
+			return 2
+		}
+	}
+	if inlineFlag && fullscreenFlag {
+		fmt.Fprintln(stderr, "seek: choose --inline or --fullscreen, not both")
 		return 2
 	}
 
@@ -120,7 +139,16 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "seek: failed to load config: %v\n", err)
 		return 1
 	}
-	cfg.ApplyFlagOverrides(backendOverride, modelOverride, depthOverride, formatOverride, resultsOverride)
+	cfg.ApplyFlagOverrides(providerOverride, backendOverride, modelOverride, depthOverride, formatOverride, resultsOverride)
+	switch {
+	case inlineFlag:
+		cfg.Display = "inline"
+	case fullscreenFlag:
+		cfg.Display = "fullscreen"
+	}
+	if listModelsFlag {
+		return printModels(cfg, stdout, stderr)
+	}
 
 	cwd, _ := os.Getwd()
 	cwd = filepath.Clean(cwd)
@@ -275,9 +303,7 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 		searchProvider = unavailableSearchProvider{err: err}
 		llmProvider = unavailableLLMProvider{err: err}
 	}
-	if warmer, ok := llmProvider.(interface{ Warmup(context.Context) }); ok {
-		go warmer.Warmup(context.Background())
-	}
+	preconnect(searchProvider, llmProvider)
 
 	query := strings.TrimSpace(strings.Join(extraArgs, " "))
 	var pipedInput *PipedInput
@@ -347,6 +373,42 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
+	return 0
+}
+
+// preconnect opens connections to the search and model hosts in the
+// background so the first query skips DNS, TCP and TLS setup.
+func preconnect(providers ...any) {
+	for _, provider := range providers {
+		if warm, ok := provider.(interface{ Preconnect(context.Context) }); ok {
+			go warm.Preconnect(context.Background())
+		}
+	}
+}
+
+func printModels(cfg Config, stdout, stderr io.Writer) int {
+	client, err := newModelClient(cfg)
+	if err != nil {
+		fmt.Fprintf(stderr, "seek: %v\n", err)
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	models, err := client.Models(ctx)
+	if err != nil {
+		fmt.Fprintf(stderr, "seek: %s\n", friendlyError(err, cfg))
+		return 1
+	}
+	for _, info := range models {
+		marker := ""
+		if info.Free {
+			marker = "\tfree"
+		}
+		if info.ID == client.Model() {
+			marker += "\tactive"
+		}
+		fmt.Fprintf(stdout, "%s%s\n", info.ID, marker)
+	}
 	return 0
 }
 

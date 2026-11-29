@@ -3,7 +3,10 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"seek/llm"
 )
 
 func TestLoadConfigAppliesFileThenEnvOverrides(t *testing.T) {
@@ -69,22 +72,106 @@ max_turns = 4
 	}
 }
 
-func TestApplyFlagOverridesTargetsActiveBackendModel(t *testing.T) {
+func clearProviderEnv(t *testing.T) {
+	t.Helper()
+	for _, preset := range llm.Presets {
+		for _, name := range preset.KeyEnv {
+			t.Setenv(name, "")
+		}
+	}
+	for _, name := range []string{"SEEK_PROVIDER", "SEEK_MODEL", "SEEK_BASE_URL", "SEEK_API_KEY", "OPENAI_BASE_URL"} {
+		t.Setenv(name, "")
+	}
+}
+
+func TestApplyFlagOverridesModelAndLegacyBackend(t *testing.T) {
+	clearProviderEnv(t)
 	cfg := DefaultConfig()
 	cfg.LLMBackend = "openai"
-	cfg.ApplyFlagOverrides("openai", "llama-3.3-70b-versatile", "advanced", "learning", 9)
-
-	if cfg.OpenAIModel != "llama-3.3-70b-versatile" {
-		t.Fatalf("expected openai model override, got %q", cfg.OpenAIModel)
+	cfg.ApplyFlagOverrides("", "openai", "my-model", "advanced", "learning", 9)
+	got := cfg.resolveModel()
+	if got.Model != "my-model" || got.Provider != "groq" || got.BaseURL != defaultOpenAIURL {
+		t.Fatalf("legacy openai backend: %+v", got)
 	}
 	if cfg.SearchDepth != "advanced" || cfg.OutputFormat != "learning" || cfg.MaxResults != 9 {
 		t.Fatalf("unexpected overrides: depth=%q format=%q results=%d", cfg.SearchDepth, cfg.OutputFormat, cfg.MaxResults)
 	}
 
 	cfg = DefaultConfig()
-	cfg.LLMBackend = "ollama"
-	cfg.ApplyFlagOverrides("ollama", "qwen2.5:7b", "", "", 0)
-	if cfg.OllamaModel != "qwen2.5:7b" {
-		t.Fatalf("expected ollama model override, got %q", cfg.OllamaModel)
+	cfg.ApplyFlagOverrides("", "ollama", "qwen2.5:7b", "", "", 0)
+	if got := cfg.resolveModel(); got.Provider != "ollama" || got.Model != "qwen2.5:7b" || !got.Local {
+		t.Fatalf("legacy ollama backend: %+v", got)
+	}
+}
+
+func TestResolveModelOrder(t *testing.T) {
+	clearProviderEnv(t)
+	cfg := DefaultConfig()
+	if got := cfg.resolveModel(); got.Provider != "ollama" || got.Model != defaultOllamaModel {
+		t.Fatalf("no config and no keys should use local ollama, got %+v", got)
+	}
+
+	t.Setenv("GROQ_API_KEY", "gsk-env")
+	if got := cfg.resolveModel(); got.Provider != "groq" || got.APIKey != "gsk-env" {
+		t.Fatalf("a provider key in the environment should be detected, got %+v", got)
+	}
+
+	cfg.Provider = "openrouter"
+	got := cfg.resolveModel()
+	if got.Provider != "openrouter" || got.Model != "openrouter/free" || got.BaseURL != "https://openrouter.ai/api/v1" {
+		t.Fatalf("openrouter preset: %+v", got)
+	}
+	if got.APIKey != "" {
+		t.Fatalf("the Groq key must never be sent to OpenRouter, got %q", got.APIKey)
+	}
+
+	cfg.Keys = map[string]string{"openrouter": "sk-or-file", "groq": "gsk-file"}
+	if got := cfg.resolveModel(); got.APIKey != "sk-or-file" {
+		t.Fatalf("expected the openrouter key from [keys], got %q", got.APIKey)
+	}
+	t.Setenv("OPENROUTER_API_KEY", "sk-or-env")
+	if got := cfg.resolveModel(); got.APIKey != "sk-or-env" {
+		t.Fatalf("env key should win over [keys], got %q", got.APIKey)
+	}
+
+	cfg = DefaultConfig()
+	cfg.Provider = "custom"
+	cfg.BaseURL = "http://10.0.0.7:8000/v1"
+	cfg.Model = "local-model"
+	if got := cfg.resolveModel(); got.BaseURL != "http://10.0.0.7:8000/v1" || got.Model != "local-model" {
+		t.Fatalf("custom endpoint: %+v", got)
+	}
+}
+
+func TestUpdateConfigFileKeepsFileValuesAndSkipsEnvSecrets(t *testing.T) {
+	clearProviderEnv(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	path := ConfigPath()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	body := "provider = \"openrouter\"\nhistory_enabled = false\n[keys]\nopenrouter = \"sk-or-file\"\n"
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TAVILY_API_KEY", "tvly-from-env")
+	t.Setenv("GROQ_API_KEY", "gsk-from-env")
+
+	if err := updateConfigFile(path, func(c *Config) { c.Theme = "light" }); err != nil {
+		t.Fatal(err)
+	}
+	written, _ := os.ReadFile(path)
+	for _, secret := range []string{"tvly-from-env", "gsk-from-env"} {
+		if strings.Contains(string(written), secret) {
+			t.Fatalf("env secret %q was written to disk:\n%s", secret, written)
+		}
+	}
+	cfg, err := loadConfigFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Theme != "light" || cfg.HistoryEnabled || cfg.Provider != "openrouter" || cfg.Keys["openrouter"] != "sk-or-file" {
+		t.Fatalf("config did not round-trip: %+v\n%s", cfg, written)
 	}
 }

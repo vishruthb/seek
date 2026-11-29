@@ -21,7 +21,7 @@ func (p *pipeLLMProvider) StreamChat(_ context.Context, messages []llmpkg.Messag
 	p.calls = append(p.calls, append([]llmpkg.Message(nil), messages...))
 	answer := "The command failed because the value has the wrong type [1]."
 	if onToken != nil {
-		onToken(answer)
+		onToken(llmpkg.Delta{Content: answer})
 	}
 	return answer, nil
 }

@@ -50,10 +50,10 @@ func (f *fakeLLMProvider) StreamChat(ctx context.Context, messages []llmpkg.Mess
 	if onToken != nil {
 		mid := len(response) / 2
 		if mid == 0 {
-			onToken(response)
+			onToken(llmpkg.Delta{Content: response})
 		} else {
-			onToken(response[:mid])
-			onToken(response[mid:])
+			onToken(llmpkg.Delta{Content: response[:mid]})
+			onToken(llmpkg.Delta{Content: response[mid:]})
 		}
 	}
 	return response, nil

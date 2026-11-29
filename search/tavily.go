@@ -143,3 +143,20 @@ func checkTavilyResponse(resp *http.Response) error {
 	}
 	return apiErr
 }
+
+// Preconnect opens a connection to Tavily so the first search skips DNS,
+// TCP and TLS setup. It sends no query.
+func (t *Tavily) Preconnect(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, tavilyEndpoint, nil)
+	if err != nil {
+		return
+	}
+	resp, err := t.httpClient.Do(req)
+	if err != nil {
+		return
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64*1024))
+	_ = resp.Body.Close()
+}

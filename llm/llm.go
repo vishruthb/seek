@@ -11,10 +11,17 @@ type Message struct {
 	Content string `json:"content"`
 }
 
-type StreamCallback func(token string)
+// Delta is one streamed piece of a reply. Reasoning models send their
+// thinking as Reasoning before any Content.
+type Delta struct {
+	Content   string
+	Reasoning string
+}
+
+type StreamCallback func(Delta)
 
 type LLMProvider interface {
-	StreamChat(ctx context.Context, messages []Message, onToken StreamCallback) (string, error)
+	StreamChat(ctx context.Context, messages []Message, onDelta StreamCallback) (string, error)
 	Name() string
 }
 

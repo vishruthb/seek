@@ -2,18 +2,36 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/term"
+
+	"seek/llm"
 )
 
 func runSetup() error {
 	return runSetupWizard(os.Stdin, os.Stdout, ConfigPath())
+}
+
+// listModels is a variable so tests can stub the network.
+var listModels = func(ctx context.Context, settings modelSettings) ([]llm.ModelInfo, error) {
+	client, err := llm.NewClient(llm.ClientConfig{
+		Provider: settings.Provider,
+		Label:    settings.Label,
+		BaseURL:  settings.BaseURL,
+		APIKey:   settings.APIKey,
+		Local:    settings.Local,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return client.Models(ctx)
 }
 
 func runSetupWizard(in io.Reader, out io.Writer, path string) error {
@@ -26,13 +44,13 @@ func runSetupWizard(in io.Reader, out io.Writer, path string) error {
 	exists := false
 	if _, err := os.Stat(path); err == nil {
 		exists = true
-	} else if err != nil && !os.IsNotExist(err) {
+	} else if !os.IsNotExist(err) {
 		return fmt.Errorf("stat config path: %w", err)
 	}
 
 	fmt.Fprintln(out, "seek setup")
-	fmt.Fprintln(out, "press enter to keep the current value shown in brackets.")
-	fmt.Fprintln(out, "note: search queries are sent to Tavily. Attached file contents and search results are sent to your configured LLM backend.")
+	fmt.Fprintln(out, "press enter to keep the value in brackets.")
+	fmt.Fprintln(out, "note: search queries are sent to Tavily. Attached file contents and search results are sent to your model provider.")
 	fmt.Fprintf(out, "config path: %s\n\n", path)
 
 	if exists {
@@ -47,10 +65,91 @@ func runSetupWizard(in io.Reader, out io.Writer, path string) error {
 		fmt.Fprintln(out)
 	}
 
-	cfg.LLMBackend, err = promptChoice(reader, out, "llm backend", cfg.LLMBackend, []string{"ollama", "openai"})
+	current := cfg.resolveModel().Provider
+	if cfg.Provider == "" {
+		if detected, ok := llm.DetectPreset(); ok {
+			current = detected.Name
+		}
+	}
+	if current == "" {
+		current = "openrouter"
+	}
+	fmt.Fprintln(out, "providers: "+strings.Join(llm.PresetNames(), ", ")+", custom")
+	provider, err := promptChoice(reader, out, "provider", current, append(llm.PresetNames(), llm.CustomPreset))
 	if err != nil {
 		return err
 	}
+	if provider != cfg.Provider {
+		cfg.Model, cfg.BaseURL = "", ""
+	}
+	cfg.Provider, cfg.LLMBackend = provider, ""
+	preset, known := llm.LookupPreset(provider)
+
+	if !known || preset.Local {
+		fallbackURL := preset.BaseURL
+		if provider == "ollama" {
+			fallbackURL = cfg.OllamaURL
+		}
+		baseURL, err := promptString(reader, out, "base url", fallbackString(cfg.BaseURL, fallbackURL))
+		if err != nil {
+			return err
+		}
+		if baseURL != fallbackURL {
+			cfg.BaseURL = baseURL
+		}
+	}
+	if !preset.Local {
+		label := provider + " api key"
+		if envKey := preset.KeyFromEnv(); envKey != "" {
+			label += " (" + preset.KeyEnv[0] + " is set and wins)"
+		}
+		key, err := promptSecret(reader, in, out, label, cfg.Keys[provider])
+		if err != nil {
+			return err
+		}
+		if key != "" {
+			if cfg.Keys == nil {
+				cfg.Keys = map[string]string{}
+			}
+			cfg.Keys[provider] = key
+		}
+	}
+
+	settings := cfg.presetSettings(provider)
+	suggested := settings.Model
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	models, listErr := listModels(ctx, settings)
+	cancel()
+	if listErr == nil && len(models) > 0 {
+		fmt.Fprintln(out, "models (free first):")
+		for i, info := range models {
+			if i == 12 {
+				fmt.Fprintf(out, "  ... %d more, see seek --models\n", len(models)-i)
+				break
+			}
+			mark := ""
+			if info.Free {
+				mark = "  free"
+			}
+			fmt.Fprintf(out, "  %s%s\n", info.ID, mark)
+		}
+		if suggested == "" {
+			suggested = models[0].ID
+		}
+	}
+	model, err := promptString(reader, out, "model", suggested)
+	if err != nil {
+		return err
+	}
+	if model != "" && model != settings.Model {
+		cfg.Model = model
+	} else if model == settings.Model {
+		cfg.Model = ""
+	}
+	if provider == "ollama" && cfg.Model != "" {
+		cfg.OllamaModel, cfg.Model = cfg.Model, ""
+	}
+
 	cfg.TavilyAPIKey, err = promptSecret(reader, in, out, "tavily api key", cfg.TavilyAPIKey)
 	if err != nil {
 		return err
@@ -63,37 +162,14 @@ func runSetupWizard(in io.Reader, out io.Writer, path string) error {
 	if err != nil {
 		return err
 	}
-	cfg.OutputFormat, err = promptChoice(reader, out, "output format", cfg.OutputFormat, []string{"concise", "learning", "explanatory", "oneliner"})
+	cfg.OutputFormat, err = promptChoice(reader, out, "answer style", cfg.OutputFormat, outputFormats)
 	if err != nil {
 		return err
 	}
-
-	switch cfg.LLMBackend {
-	case "openai":
-		cfg.OpenAIAPIKey, err = promptSecret(reader, in, out, "openai-compatible api key", cfg.OpenAIAPIKey)
-		if err != nil {
-			return err
-		}
-		cfg.OpenAIBaseURL, err = promptString(reader, out, "openai-compatible base url", cfg.OpenAIBaseURL)
-		if err != nil {
-			return err
-		}
-		cfg.OpenAIModel, err = promptString(reader, out, "openai-compatible model", cfg.OpenAIModel)
-		if err != nil {
-			return err
-		}
-	case "ollama":
-		cfg.OllamaURL, err = promptString(reader, out, "ollama url", cfg.OllamaURL)
-		if err != nil {
-			return err
-		}
-		cfg.OllamaModel, err = promptString(reader, out, "ollama model", cfg.OllamaModel)
-		if err != nil {
-			return err
-		}
+	cfg.Display, err = promptChoice(reader, out, "display", cfg.Display, []string{"inline", "fullscreen"})
+	if err != nil {
+		return err
 	}
-
-	cfg.normalize()
 
 	if err := writeConfigFile(path, cfg); err != nil {
 		return err
@@ -101,8 +177,7 @@ func runSetupWizard(in io.Reader, out io.Writer, path string) error {
 
 	fmt.Fprintln(out)
 	fmt.Fprintf(out, "wrote config to %s\n", path)
-	fmt.Fprintln(out, "run `seek --config` to print the path again.")
-	fmt.Fprintln(out, "try: seek \"hello world\"")
+	fmt.Fprintln(out, "try: seek \"how do I read a file line by line in go\"")
 	return nil
 }
 
@@ -212,44 +287,4 @@ func promptBool(reader *bufio.Reader, out io.Writer, label string, current bool)
 			fmt.Fprintln(out, "enter y or n.")
 		}
 	}
-}
-
-func renderConfigTOML(cfg Config) string {
-	return fmt.Sprintf(`# seek configuration
-
-# === Search ===
-tavily_api_key = %q
-search_depth = %q
-max_results = %d
-
-# === LLM Backend ===
-llm_backend = %q
-
-# -- Ollama --
-ollama_url = %q
-ollama_model = %q
-
-# -- OpenAI-compatible --
-openai_api_key = %q
-openai_base_url = %q
-openai_model = %q
-
-# === Output ===
-output_format = %q
-theme = %q
-print_on_exit = %t
-browser = %q
-max_turns = %d
-`, cfg.TavilyAPIKey, cfg.SearchDepth, cfg.MaxResults, cfg.LLMBackend, cfg.OllamaURL, cfg.OllamaModel, cfg.OpenAIAPIKey, cfg.OpenAIBaseURL, cfg.OpenAIModel, cfg.OutputFormat, cfg.Theme, cfg.PrintOnExit, cfg.Browser, cfg.MaxTurns)
-}
-
-func writeConfigFile(path string, cfg Config) error {
-	cfg.normalize()
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fmt.Errorf("create config directory: %w", err)
-	}
-	if err := os.WriteFile(path, []byte(renderConfigTOML(cfg)), 0o600); err != nil {
-		return fmt.Errorf("write config: %w", err)
-	}
-	return nil
 }

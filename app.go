@@ -51,6 +51,10 @@ type (
 		RequestID int
 		Text      string
 	}
+	reasoningMsg struct {
+		RequestID int
+		Text      string
+	}
 	streamDoneMsg struct {
 		RequestID int
 	}
@@ -63,6 +67,7 @@ type (
 	streamBatchMsg struct {
 		RequestID int
 		Text      string
+		Reasoning string
 		Done      bool
 		Err       error
 	}
@@ -189,6 +194,7 @@ type model struct {
 	rendererKey string
 	renderDirty bool
 	frameArmed  bool
+	reasoning   string
 
 	requestID  int
 	requestCtx context.Context
@@ -935,7 +941,11 @@ func (m *model) handleStreamBatch(msg streamBatchMsg) tea.Cmd {
 	if msg.RequestID != m.requestID || m.currentTurn < 0 {
 		return nil
 	}
-	if token := sanitizeTerminalText(msg.Text); token != "" {
+	if thought := sanitizeTerminalText(strings.ReplaceAll(msg.Reasoning, "\r", "")); thought != "" {
+		m.reasoning = lastRunes(m.reasoning+thought, 400)
+		m.renderDirty = true
+	}
+	if token := sanitizeTerminalText(strings.ReplaceAll(msg.Text, "\r", "")); token != "" {
 		if m.waitingFirstToken {
 			m.waitingFirstToken = false
 			if m.state == StateLoading {
@@ -1040,9 +1050,14 @@ func (m *model) startLLMStream(results []searchpkg.SearchResult) tea.Cmd {
 		defer close(sub)
 
 		sawTokens := false
-		onToken := func(token string) {
-			sawTokens = true
-			sendStreamMsg(ctx, sub, tokenMsg{RequestID: requestID, Text: token})
+		onToken := func(delta llmpkg.Delta) {
+			if delta.Reasoning != "" {
+				sendStreamMsg(ctx, sub, reasoningMsg{RequestID: requestID, Text: delta.Reasoning})
+			}
+			if delta.Content != "" {
+				sawTokens = true
+				sendStreamMsg(ctx, sub, tokenMsg{RequestID: requestID, Text: delta.Content})
+			}
 		}
 		var (
 			response string
@@ -1460,6 +1475,7 @@ func (m *model) stopActiveRequest() {
 }
 
 func (m *model) finishRequest() {
+	m.reasoning = ""
 	m.cancel = nil
 	m.requestCtx = nil
 	m.streamSub = nil
@@ -1819,11 +1835,8 @@ func friendlyError(err error, cfg Config) string {
 		return safe(fmt.Sprintf("Tavily API key is missing. Set tavily_api_key in %s or TAVILY_API_KEY. Get one at https://tavily.com", ConfigPath()))
 	case strings.HasPrefix(msg, "No API key set for"):
 		return safe(msg)
-	case strings.HasPrefix(msg, "Cannot connect to Ollama"):
-		if strings.TrimSpace(cfg.OpenAIAPIKey) != "" {
-			return safe(msg + ". You can also switch to `--backend openai`.")
-		}
-		return safe(msg)
+	case strings.HasPrefix(msg, "Cannot connect to"):
+		return safe(msg + " Or switch providers with /provider.")
 	default:
 		return safe(msg)
 	}
@@ -2029,6 +2042,8 @@ func (m *model) executeSlashCommand(raw string) tea.Cmd {
 		}
 		cfg := m.config
 		cfg.LLMBackend = value
+		cfg.Provider = ""
+		cfg.Model = ""
 		return m.applySessionConfig(cfg, "Backend set to "+value)
 	case "mode":
 		if len(args) != 1 {
@@ -2050,12 +2065,22 @@ func (m *model) executeSlashCommand(raw string) tea.Cmd {
 			return m.failSlashCommand("Usage: /model <name>")
 		}
 		cfg := m.config
-		if strings.ToLower(cfg.LLMBackend) == "openai" {
-			cfg.OpenAIModel = value
-		} else {
-			cfg.OllamaModel = value
-		}
+		cfg.Model = value
 		return m.applySessionConfig(cfg, "Model set to "+value)
+	case "provider":
+		if len(args) == 0 || len(args) > 2 {
+			return m.failSlashCommand("Usage: /provider <name> [model]")
+		}
+		name := strings.ToLower(args[0])
+		if _, ok := llmpkg.LookupPreset(name); !ok && name != llmpkg.CustomPreset {
+			return m.failSlashCommand("Unknown provider. Try: " + strings.Join(llmpkg.PresetNames(), ", "))
+		}
+		cfg := m.config
+		cfg.Provider, cfg.Model, cfg.BaseURL = name, "", ""
+		if len(args) == 2 {
+			cfg.Model = args[1]
+		}
+		return m.applySessionConfig(cfg, "Provider set to "+name)
 	case "depth":
 		if len(args) != 1 {
 			return m.failSlashCommand("Usage: /depth basic|advanced")
@@ -2200,7 +2225,7 @@ func (m *model) applySessionConfigInternal(cfg Config, successText string, persi
 	message := successText + " · " + m.sessionSummaryForConfig(cfg)
 	kind := "success"
 	if persist {
-		if err := writeConfigFile(ConfigPath(), cfg); err != nil {
+		if err := updateConfigFile(ConfigPath(), func(file *Config) { file.OutputFormat = cfg.OutputFormat }); err != nil {
 			message += " (session only: " + err.Error() + ")"
 			kind = "warning"
 		} else {
@@ -2274,8 +2299,8 @@ func (m *model) sessionSummary() string {
 
 func (m *model) sessionSummaryForConfig(cfg Config) string {
 	return fmt.Sprintf(
-		"backend=%s model=%s mode=%s theme=%s depth=%s results=%d context=%s",
-		cfg.LLMBackend,
+		"provider=%s model=%s mode=%s theme=%s depth=%s results=%d context=%s",
+		cfg.resolveModel().Provider,
 		activeModel(cfg),
 		cfg.OutputFormat,
 		themeStatusLine(cfg.Theme),
@@ -2395,19 +2420,7 @@ func isSourceListLine(line string) bool {
 }
 
 func activeModel(cfg Config) string {
-	if strings.ToLower(cfg.LLMBackend) == "openai" {
-		return cfg.OpenAIModel
-	}
-	return cfg.OllamaModel
-}
-
-func isValidOutputFormat(value string) bool {
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "concise", "learning", "explanatory", "oneliner":
-		return true
-	default:
-		return false
-	}
+	return cfg.resolveModel().Model
 }
 
 func effectiveSearchQuery(rawQuery, preparedQuery string, attachedFiles []AttachedFile) string {
@@ -2453,9 +2466,10 @@ func (m *model) filteredSlashCommands(prefix string) []slashCommandSpec {
 	all := []slashCommandSpec{
 		{Name: "new", Usage: "/new", Description: "start a fresh chat"},
 		{Name: "resume", Usage: "/resume [id]", Description: "resume a saved history thread"},
-		{Name: "backend", Usage: "/backend <ollama|openai>", Description: "switch the active LLM backend for this session"},
+		{Name: "backend", Usage: "/backend <ollama|openai>", Description: "use the legacy ollama_* or openai_* settings"},
 		{Name: "mode", Usage: "/mode <concise|learning|explanatory|oneliner>", Description: "change the answer style without restarting"},
-		{Name: "model", Usage: "/model <name>", Description: "set the model for the active backend"},
+		{Name: "model", Usage: "/model <name>", Description: "set the model for the active provider"},
+		{Name: "provider", Usage: "/provider <name> [model]", Description: "switch the model provider for this session"},
 		{Name: "depth", Usage: "/depth <basic|advanced>", Description: "change Tavily search depth"},
 		{Name: "results", Usage: "/results <n>", Description: "set how many Tavily results to inject into context"},
 		{Name: "toggle", Usage: "/toggle", Description: "switch between light and dark themes and save it"},
@@ -2495,7 +2509,7 @@ func (m *model) toggleThemePreference() tea.Cmd {
 	}
 	cfg.normalize()
 
-	saveErr := writeConfigFile(ConfigPath(), cfg)
+	saveErr := updateConfigFile(ConfigPath(), func(file *Config) { file.Theme = cfg.Theme })
 	m.config = cfg
 	m.applyThemeStyles()
 	m.setFollowInputValue("")
@@ -2628,6 +2642,10 @@ func addStreamMsg(batch *streamBatchMsg, text *strings.Builder, msg tea.Msg) boo
 		batch.RequestID = msg.RequestID
 		text.WriteString(msg.Text)
 		return false
+	case reasoningMsg:
+		batch.RequestID = msg.RequestID
+		batch.Reasoning += msg.Text
+		return false
 	case streamDoneMsg:
 		batch.RequestID = msg.RequestID
 		batch.Done = true
@@ -2744,4 +2762,12 @@ func max(a, b int) int {
 
 func int64Ptr(value int64) *int64 {
 	return &value
+}
+
+func lastRunes(value string, n int) string {
+	runes := []rune(value)
+	if len(runes) <= n {
+		return value
+	}
+	return string(runes[len(runes)-n:])
 }

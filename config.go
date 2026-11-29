@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -16,29 +17,41 @@ import (
 const (
 	defaultSearchDepth  = "basic"
 	defaultMaxResults   = 5
-	defaultLLMBackend   = "ollama"
 	defaultOllamaURL    = "http://localhost:11434"
 	defaultOllamaModel  = "llama3.1:8b"
 	defaultOpenAIURL    = "https://api.groq.com/openai"
 	defaultOpenAIModel  = "llama-3.3-70b-versatile"
 	defaultTheme        = "auto"
+	defaultDisplay      = "inline"
 	defaultOutputFormat = "concise"
 	defaultMaxTurns     = 10
 	defaultHistoryOn    = true
 )
 
+var outputFormats = []string{"concise", "learning", "explanatory", "oneliner"}
+
 type Config struct {
-	TavilyAPIKey   string `toml:"tavily_api_key"`
-	SearchDepth    string `toml:"search_depth"`
-	MaxResults     int    `toml:"max_results"`
-	LLMBackend     string `toml:"llm_backend"`
-	OllamaURL      string `toml:"ollama_url"`
-	OllamaModel    string `toml:"ollama_model"`
-	OpenAIAPIKey   string `toml:"openai_api_key"`
-	OpenAIBaseURL  string `toml:"openai_base_url"`
-	OpenAIModel    string `toml:"openai_model"`
+	// Answer model. Provider names a preset (see llm.Presets) or "custom".
+	Provider string            `toml:"provider"`
+	Model    string            `toml:"model"`
+	BaseURL  string            `toml:"base_url"`
+	Keys     map[string]string `toml:"keys"`
+
+	TavilyAPIKey string `toml:"tavily_api_key"`
+	SearchDepth  string `toml:"search_depth"`
+	MaxResults   int    `toml:"max_results"`
+
+	// Legacy backend keys, still read so old configs keep working.
+	LLMBackend    string `toml:"llm_backend"`
+	OllamaURL     string `toml:"ollama_url"`
+	OllamaModel   string `toml:"ollama_model"`
+	OpenAIAPIKey  string `toml:"openai_api_key"`
+	OpenAIBaseURL string `toml:"openai_base_url"`
+	OpenAIModel   string `toml:"openai_model"`
+
 	OutputFormat   string `toml:"output_format"`
 	Theme          string `toml:"theme"`
+	Display        string `toml:"display"`
 	PrintOnExit    bool   `toml:"print_on_exit"`
 	Browser        string `toml:"browser"`
 	MaxTurns       int    `toml:"max_turns"`
@@ -50,13 +63,13 @@ func DefaultConfig() Config {
 	return Config{
 		SearchDepth:    defaultSearchDepth,
 		MaxResults:     defaultMaxResults,
-		LLMBackend:     defaultLLMBackend,
 		OllamaURL:      defaultOllamaURL,
 		OllamaModel:    defaultOllamaModel,
 		OpenAIBaseURL:  defaultOpenAIURL,
 		OpenAIModel:    defaultOpenAIModel,
 		OutputFormat:   defaultOutputFormat,
 		Theme:          defaultTheme,
+		Display:        defaultDisplay,
 		MaxTurns:       defaultMaxTurns,
 		HistoryEnabled: defaultHistoryOn,
 	}
@@ -94,7 +107,6 @@ func LoadConfig() (Config, error) {
 
 func loadConfigFile(path string) (Config, error) {
 	cfg := DefaultConfig()
-
 	if _, err := os.Stat(path); err == nil {
 		if _, err := toml.DecodeFile(path, &cfg); err != nil {
 			return cfg, err
@@ -102,38 +114,31 @@ func loadConfigFile(path string) (Config, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return cfg, err
 	}
-
 	cfg.normalize()
 	return cfg, nil
 }
 
 func applyEnvOverrides(cfg *Config) {
-	if key := strings.TrimSpace(os.Getenv("TAVILY_API_KEY")); key != "" {
-		cfg.TavilyAPIKey = key
+	set := func(name string, target *string) {
+		if value := strings.TrimSpace(os.Getenv(name)); value != "" {
+			*target = value
+		}
 	}
-	if model := strings.TrimSpace(os.Getenv("SEEK_OLLAMA_MODEL")); model != "" {
-		cfg.OllamaModel = model
-	}
-	if host := strings.TrimSpace(os.Getenv("OLLAMA_HOST")); host != "" {
-		cfg.OllamaURL = host
-	}
-	if key := strings.TrimSpace(os.Getenv("OPENAI_API_KEY")); key != "" {
-		cfg.OpenAIAPIKey = key
-	}
-	if baseURL := strings.TrimSpace(os.Getenv("OPENAI_BASE_URL")); baseURL != "" {
-		cfg.OpenAIBaseURL = baseURL
-	}
-	if model := strings.TrimSpace(os.Getenv("SEEK_OPENAI_MODEL")); model != "" {
-		cfg.OpenAIModel = model
-	}
-	if format := strings.TrimSpace(os.Getenv("SEEK_FORMAT")); format != "" {
-		cfg.OutputFormat = format
-	}
-	if theme := strings.TrimSpace(os.Getenv("SEEK_THEME")); theme != "" {
-		cfg.Theme = theme
-	}
-	if path := strings.TrimSpace(os.Getenv("SEEK_HISTORY_DB_PATH")); path != "" {
-		cfg.HistoryDBPath = path
+	set("SEEK_PROVIDER", &cfg.Provider)
+	set("SEEK_MODEL", &cfg.Model)
+	set("SEEK_BASE_URL", &cfg.BaseURL)
+	set("TAVILY_API_KEY", &cfg.TavilyAPIKey)
+	set("SEEK_OLLAMA_MODEL", &cfg.OllamaModel)
+	set("OLLAMA_HOST", &cfg.OllamaURL)
+	set("OPENAI_API_KEY", &cfg.OpenAIAPIKey)
+	set("OPENAI_BASE_URL", &cfg.OpenAIBaseURL)
+	set("SEEK_OPENAI_MODEL", &cfg.OpenAIModel)
+	set("SEEK_FORMAT", &cfg.OutputFormat)
+	set("SEEK_THEME", &cfg.Theme)
+	set("SEEK_DISPLAY", &cfg.Display)
+	set("SEEK_HISTORY_DB_PATH", &cfg.HistoryDBPath)
+	if os.Getenv("OPENAI_BASE_URL") != "" && cfg.Provider == "" && cfg.LLMBackend == "" {
+		cfg.LLMBackend = "openai"
 	}
 	if enabled := strings.TrimSpace(os.Getenv("SEEK_HISTORY_ENABLED")); enabled != "" {
 		switch strings.ToLower(enabled) {
@@ -145,22 +150,26 @@ func applyEnvOverrides(cfg *Config) {
 	}
 }
 
-func (c *Config) ApplyFlagOverrides(backend, model, depth, format string, results int) {
-	if value := strings.TrimSpace(strings.ToLower(backend)); value != "" {
+// ApplyFlagOverrides applies command-line flags. --backend is the legacy
+// switch; it clears --provider's effect so the old openai_* or ollama_*
+// settings apply.
+func (c *Config) ApplyFlagOverrides(provider, backend, model, depth, format string, results int) {
+	if value := strings.ToLower(strings.TrimSpace(backend)); value != "" {
 		c.LLMBackend = value
+		c.Provider = ""
+	}
+	if value := strings.ToLower(strings.TrimSpace(provider)); value != "" {
+		c.Provider = value
+		c.Model = ""
+		c.BaseURL = ""
 	}
 	if value := strings.TrimSpace(model); value != "" {
-		switch strings.ToLower(c.LLMBackend) {
-		case "openai":
-			c.OpenAIModel = value
-		default:
-			c.OllamaModel = value
-		}
+		c.Model = value
 	}
-	if value := strings.TrimSpace(strings.ToLower(depth)); value != "" {
+	if value := strings.ToLower(strings.TrimSpace(depth)); value != "" {
 		c.SearchDepth = value
 	}
-	if value := strings.TrimSpace(strings.ToLower(format)); value != "" {
+	if value := strings.ToLower(strings.TrimSpace(format)); value != "" {
 		c.OutputFormat = value
 	}
 	if results > 0 {
@@ -170,28 +179,34 @@ func (c *Config) ApplyFlagOverrides(backend, model, depth, format string, result
 }
 
 func (c *Config) normalize() {
-	switch strings.TrimSpace(strings.ToLower(c.SearchDepth)) {
-	case "", "basic":
-		c.SearchDepth = defaultSearchDepth
-	case "advanced":
-		c.SearchDepth = "advanced"
-	default:
-		c.SearchDepth = defaultSearchDepth
+	c.Provider = strings.ToLower(strings.TrimSpace(c.Provider))
+	c.Model = strings.TrimSpace(c.Model)
+	c.BaseURL = strings.TrimSpace(c.BaseURL)
+	if len(c.Keys) > 0 {
+		keys := make(map[string]string, len(c.Keys))
+		for name, key := range c.Keys {
+			if name, key = strings.ToLower(strings.TrimSpace(name)), strings.TrimSpace(key); name != "" && key != "" {
+				keys[name] = key
+			}
+		}
+		c.Keys = keys
 	}
 
+	if strings.TrimSpace(strings.ToLower(c.SearchDepth)) == "advanced" {
+		c.SearchDepth = "advanced"
+	} else {
+		c.SearchDepth = defaultSearchDepth
+	}
 	if c.MaxResults <= 0 {
 		c.MaxResults = defaultMaxResults
 	}
 
-	switch strings.TrimSpace(strings.ToLower(c.LLMBackend)) {
-	case "", "ollama":
-		c.LLMBackend = defaultLLMBackend
-	case "openai":
-		c.LLMBackend = "openai"
+	switch backend := strings.ToLower(strings.TrimSpace(c.LLMBackend)); backend {
+	case "ollama", "openai":
+		c.LLMBackend = backend
 	default:
-		c.LLMBackend = defaultLLMBackend
+		c.LLMBackend = ""
 	}
-
 	if strings.TrimSpace(c.OllamaURL) == "" {
 		c.OllamaURL = defaultOllamaURL
 	}
@@ -205,24 +220,22 @@ func (c *Config) normalize() {
 		c.OpenAIModel = defaultOpenAIModel
 	}
 
-	switch format := strings.TrimSpace(strings.ToLower(c.OutputFormat)); format {
-	case "", "concise":
-		c.OutputFormat = defaultOutputFormat
-	case "learning", "explanatory", "oneliner":
-		c.OutputFormat = format
-	default:
+	c.OutputFormat = strings.ToLower(strings.TrimSpace(c.OutputFormat))
+	if !isValidOutputFormat(c.OutputFormat) {
 		c.OutputFormat = defaultOutputFormat
 	}
 
-	switch theme := strings.TrimSpace(strings.ToLower(c.Theme)); theme {
-	case "", "auto", "dark", "pastel", "light", "dracula", "tokyo-night":
-		if theme == "" {
-			c.Theme = defaultTheme
-		} else {
-			c.Theme = theme
-		}
+	switch theme := strings.ToLower(strings.TrimSpace(c.Theme)); theme {
+	case "auto", "dark", "pastel", "light", "dracula", "tokyo-night":
+		c.Theme = theme
 	default:
 		c.Theme = defaultTheme
+	}
+	switch display := strings.ToLower(strings.TrimSpace(c.Display)); display {
+	case "inline", "fullscreen":
+		c.Display = display
+	default:
+		c.Display = defaultDisplay
 	}
 
 	if c.MaxTurns <= 0 {
@@ -233,22 +246,208 @@ func (c *Config) normalize() {
 	}
 }
 
+func isValidOutputFormat(value string) bool {
+	value = strings.ToLower(strings.TrimSpace(value))
+	for _, format := range outputFormats {
+		if value == format {
+			return true
+		}
+	}
+	return false
+}
+
+// modelSettings is the resolved answer endpoint.
+type modelSettings struct {
+	Provider string
+	Label    string
+	BaseURL  string
+	APIKey   string
+	Model    string
+	Local    bool
+}
+
+// resolveModel decides which endpoint, key and model answer the question.
+// Order: provider (config, SEEK_PROVIDER or --provider), then the legacy
+// llm_backend keys, then the first provider with a key in the environment,
+// then a local Ollama. A key is only ever sent to the provider it belongs to.
+func (c Config) resolveModel() modelSettings {
+	switch {
+	case c.Provider != "":
+		return c.presetSettings(c.Provider)
+	case c.LLMBackend == "openai":
+		settings := modelSettings{Provider: "", BaseURL: c.OpenAIBaseURL, APIKey: c.OpenAIAPIKey, Model: c.OpenAIModel}
+		if preset, ok := llm.PresetForBaseURL(c.OpenAIBaseURL); ok {
+			settings.Provider, settings.Label = preset.Name, preset.Label
+			if settings.APIKey == "" {
+				settings.APIKey = preset.KeyFromEnv()
+			}
+		}
+		if c.Model != "" {
+			settings.Model = c.Model
+		}
+		return settings
+	case c.LLMBackend == "ollama":
+		return c.presetSettings("ollama")
+	}
+	if preset, ok := llm.DetectPreset(); ok {
+		return c.presetSettings(preset.Name)
+	}
+	return c.presetSettings("ollama")
+}
+
+func (c Config) presetSettings(name string) modelSettings {
+	preset, ok := llm.LookupPreset(name)
+	if !ok {
+		preset = llm.Preset{Name: llm.CustomPreset, Label: "custom endpoint", KeyEnv: []string{"SEEK_API_KEY", "OPENAI_API_KEY"}}
+	}
+	settings := modelSettings{
+		Provider: preset.Name,
+		Label:    preset.Label,
+		BaseURL:  preset.BaseURL,
+		APIKey:   preset.KeyFromEnv(),
+		Model:    preset.Model,
+		Local:    preset.Local,
+	}
+	if preset.Name == "ollama" {
+		settings.BaseURL = c.OllamaURL
+		settings.Model = c.OllamaModel
+	}
+	if c.BaseURL != "" {
+		settings.BaseURL = c.BaseURL
+	}
+	if settings.APIKey == "" {
+		settings.APIKey = c.Keys[preset.Name]
+	}
+	if c.Model != "" {
+		settings.Model = c.Model
+	}
+	return settings
+}
+
+func newModelClient(cfg Config) (*llm.Client, error) {
+	settings := cfg.resolveModel()
+	if strings.TrimSpace(settings.BaseURL) == "" {
+		return nil, fmt.Errorf("provider %q needs base_url in %s", settings.Provider, ConfigPath())
+	}
+	client, err := llm.NewClient(llm.ClientConfig{
+		Provider: settings.Provider,
+		Label:    settings.Label,
+		BaseURL:  settings.BaseURL,
+		APIKey:   settings.APIKey,
+		Model:    settings.Model,
+		Local:    settings.Local,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("%s setup failed: %w", fallbackString(settings.Label, "model"), err)
+	}
+	return client, nil
+}
+
 func initProviders(cfg Config) (search.SearchProvider, llm.LLMProvider, error) {
 	searchProvider, err := search.NewTavily(cfg.TavilyAPIKey, cfg.SearchDepth, cfg.MaxResults)
 	if err != nil {
 		return nil, nil, fmt.Errorf("search setup failed: %w", err)
 	}
-
-	switch cfg.LLMBackend {
-	case "ollama":
-		return searchProvider, llm.NewOllama(cfg.OllamaURL, cfg.OllamaModel), nil
-	case "openai":
-		llmProvider, err := llm.NewOpenAI(cfg.OpenAIAPIKey, cfg.OpenAIBaseURL, cfg.OpenAIModel)
-		if err != nil {
-			return nil, nil, fmt.Errorf("openai setup failed: %w", err)
-		}
-		return searchProvider, llmProvider, nil
-	default:
-		return nil, nil, fmt.Errorf("unknown llm_backend: %q (use \"ollama\" or \"openai\")", cfg.LLMBackend)
+	client, err := newModelClient(cfg)
+	if err != nil {
+		return nil, nil, err
 	}
+	return searchProvider, client, nil
+}
+
+// updateConfigFile re-reads the config file, applies change and writes it
+// back. It never starts from the in-memory config, which holds env and flag
+// overrides (including secrets) that must not land on disk.
+func updateConfigFile(path string, change func(*Config)) error {
+	cfg, err := loadConfigFile(path)
+	if err != nil {
+		return fmt.Errorf("read config: %w", err)
+	}
+	change(&cfg)
+	return writeConfigFile(path, cfg)
+}
+
+func writeConfigFile(path string, cfg Config) error {
+	cfg.normalize()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return fmt.Errorf("create config directory: %w", err)
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".config-*.toml")
+	if err != nil {
+		return fmt.Errorf("write config: %w", err)
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.WriteString(renderConfigTOML(cfg)); err != nil {
+		tmp.Close()
+		return fmt.Errorf("write config: %w", err)
+	}
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		return fmt.Errorf("write config: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("write config: %w", err)
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		return fmt.Errorf("write config: %w", err)
+	}
+	return nil
+}
+
+func renderConfigTOML(cfg Config) string {
+	var b strings.Builder
+	line := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
+	line("# seek configuration")
+	line("")
+	if cfg.Provider != "" || cfg.LLMBackend == "" {
+		line("# Answer model. provider is one of: %s, or custom (set base_url).", strings.Join(llm.PresetNames(), ", "))
+		line("provider = %q", cfg.Provider)
+		line("model = %q", cfg.Model)
+		line("base_url = %q", cfg.BaseURL)
+	} else {
+		line("llm_backend = %q", cfg.LLMBackend)
+		line("ollama_url = %q", cfg.OllamaURL)
+		line("ollama_model = %q", cfg.OllamaModel)
+		line("openai_api_key = %q", cfg.OpenAIAPIKey)
+		line("openai_base_url = %q", cfg.OpenAIBaseURL)
+		line("openai_model = %q", cfg.OpenAIModel)
+	}
+	line("")
+	line("tavily_api_key = %q", cfg.TavilyAPIKey)
+	line("search_depth = %q", cfg.SearchDepth)
+	line("max_results = %d", cfg.MaxResults)
+	line("")
+	line("output_format = %q", cfg.OutputFormat)
+	line("theme = %q", cfg.Theme)
+	line("display = %q", cfg.Display)
+	line("print_on_exit = %t", cfg.PrintOnExit)
+	line("browser = %q", cfg.Browser)
+	line("max_turns = %d", cfg.MaxTurns)
+	line("history_enabled = %t", cfg.HistoryEnabled)
+	if cfg.HistoryDBPath != DefaultHistoryDBPath() {
+		line("history_db_path = %q", cfg.HistoryDBPath)
+	}
+	if len(cfg.Keys) > 0 {
+		names := make([]string, 0, len(cfg.Keys))
+		for name := range cfg.Keys {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		line("")
+		line("# API keys by provider. Env vars such as OPENROUTER_API_KEY take precedence.")
+		line("[keys]")
+		for _, name := range names {
+			line("%s = %q", tomlKey(name), cfg.Keys[name])
+		}
+	}
+	return b.String()
+}
+
+func tomlKey(name string) string {
+	for _, r := range name {
+		if !(r == '-' || r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			return fmt.Sprintf("%q", name)
+		}
+	}
+	return name
 }

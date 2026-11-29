@@ -17,6 +17,7 @@ func TestSurfaceFlagsStayRegistered(t *testing.T) {
 	runWithArgs([]string{"-h"}, &stdout, &stderr)
 	usage := stderr.String()
 	for _, flag := range []string{
+		"provider", "models", "inline", "fullscreen",
 		"backend", "model", "depth", "format", "results", "history", "project",
 		"recent", "stats", "clear-history", "last-error", "resume", "open",
 		"config", "setup", "update", "version",
@@ -115,8 +116,7 @@ func TestSurfaceSlashCommandsStayKnown(t *testing.T) {
 	} {
 		m := NewModel(DefaultConfig(), "", &fakeSearchProvider{}, &fakeLLMProvider{name: "fake/m"})
 		m.width, m.height = 100, 30
-		m.applyLayout()
-		m.executeSlashCommand(command)
+		m.runSlashCommand(command)
 		if strings.Contains(strings.ToLower(m.flashText), "unknown command") {
 			t.Errorf("%s reported as unknown", command)
 		}

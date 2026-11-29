@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 func detectInDir(dir string) *ProjectContext {
@@ -593,12 +594,10 @@ func requirementName(line string) string {
 }
 
 func normalizeDepName(name string) string {
-	name = strings.TrimSpace(strings.ToLower(name))
-	name = strings.Trim(name, "\"'")
-	if name == "" {
-		return ""
-	}
-	return name
+	// Trim spaces and quotes together so the result is idempotent ("a \"").
+	return strings.TrimFunc(strings.ToLower(name), func(r rune) bool {
+		return unicode.IsSpace(r) || r == '"' || r == '\''
+	})
 }
 
 func shortModuleName(modulePath string) string {
@@ -625,7 +624,7 @@ func firstField(line string) string {
 
 func uniqueNonEmpty(values []string, limit int) []string {
 	seen := make(map[string]struct{}, len(values))
-	out := make([]string, 0, min(limit, len(values)))
+	out := make([]string, 0, min(max(limit, 0), len(values)))
 	for _, value := range values {
 		value = normalizeDepName(value)
 		if value == "" {

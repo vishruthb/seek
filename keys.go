@@ -1,0 +1,361 @@
+package main
+
+import (
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+func (m *model) handleKey(msg tea.KeyMsg) tea.Cmd {
+	switch msg.String() {
+	case "ctrl+c":
+		return m.quit()
+	case "ctrl+o":
+		return m.toggleFullscreen()
+	case "ctrl+l":
+		return tea.ClearScreen
+	case "ctrl+r":
+		if idx := m.currentTurn(); idx >= 0 && !m.busy() && m.turns[idx].Error != "" {
+			return m.retryLastTurn()
+		}
+	}
+	switch m.focus {
+	case focusInput:
+		return m.handleInputKey(msg)
+	case focusFind:
+		return m.handleFindKey(msg)
+	case focusSources:
+		return m.handleSourcesKey(msg)
+	case focusCodes:
+		return m.handleCodesKey(msg)
+	case focusResume:
+		return m.handleResumeKey(msg)
+	default:
+		return m.handleReaderKey(msg)
+	}
+}
+
+func (m *model) quit() tea.Cmd {
+	m.stopActiveRequest()
+	m.quitting = true
+	return tea.Quit
+}
+
+// leaveOrQuit backs out of the full-screen reader to the inline session it
+// came from, or quits a session that started full screen.
+func (m *model) leaveOrQuit() tea.Cmd {
+	if m.fullscreen && m.startedInline {
+		return m.toggleFullscreen()
+	}
+	return m.quit()
+}
+
+func (m *model) toggleFullscreen() tea.Cmd {
+	m.fullscreen = !m.fullscreen
+	m.overlay = ""
+	if m.fullscreen {
+		if len(m.turns) > 0 && m.focus == focusInput && strings.TrimSpace(m.input.Value()) == "" {
+			m.focus = focusReader
+			m.input.Blur()
+		}
+		m.refreshReader(true)
+		return tea.EnterAltScreen
+	}
+	m.focus = focusInput
+	return tea.Sequence(tea.ExitAltScreen, m.input.Focus(), m.commitInline())
+}
+
+func (m *model) handleInputKey(msg tea.KeyMsg) tea.Cmd {
+	key := msg.String()
+	if len(m.suggest.items) > 0 {
+		switch key {
+		case "down", "ctrl+n":
+			m.moveSuggestion(1)
+			return nil
+		case "up", "ctrl+p":
+			m.moveSuggestion(-1)
+			return nil
+		case "tab":
+			m.acceptSuggestion()
+			return nil
+		case "enter":
+			if m.shouldAcceptOnEnter() {
+				m.acceptSuggestion()
+				return nil
+			}
+		}
+	}
+
+	switch key {
+	case "esc":
+		switch {
+		case m.busy():
+			m.stopActiveRequest()
+			m.refreshReader(false)
+			return m.commitInline()
+		case strings.TrimSpace(m.input.Value()) != "":
+			m.setInput("")
+		case m.fullscreen && len(m.turns) > 0:
+			m.focus = focusReader
+			m.input.Blur()
+		}
+		return nil
+	case "up":
+		if strings.TrimSpace(m.input.Value()) == "" && len(m.turns) > 0 {
+			m.setInput(m.turns[m.currentTurn()].Query)
+			m.input.CursorEnd()
+		}
+		return nil
+	case "ctrl+d":
+		if m.input.Value() == "" {
+			return m.quit()
+		}
+	case "enter":
+		query := strings.TrimSpace(m.input.Value())
+		switch {
+		case query == "":
+			return nil
+		case strings.HasPrefix(query, "/"):
+			m.setInput("")
+			return m.runSlashCommand(query)
+		case m.busy():
+			return m.flash("Still answering. Press esc to stop it.", "warning")
+		}
+		if _, _, err := prepareAttachedFiles(query, m.workingDir); err != nil {
+			return m.flash("Attachment failed: "+err.Error(), "error")
+		}
+		m.setInput("")
+		if m.fullscreen {
+			m.focus = focusReader
+			m.input.Blur()
+		}
+		return m.beginQuery(query)
+	}
+
+	var cmd tea.Cmd
+	m.input, cmd = m.input.Update(msg)
+	m.refreshSuggestions()
+	return tea.Batch(cmd, m.modelsNeeded())
+}
+
+func (m *model) setInput(value string) {
+	m.input.SetValue(value)
+	m.refreshSuggestions()
+}
+
+func (m *model) focusInput() tea.Cmd {
+	m.focus = focusInput
+	m.overlay = ""
+	m.refreshReader(false)
+	return m.input.Focus()
+}
+
+func (m *model) handleReaderKey(msg tea.KeyMsg) tea.Cmd {
+	page := max(1, m.reader.height/2)
+	switch msg.String() {
+	case "q", "esc":
+		if m.overlay != "" {
+			m.overlay = ""
+			m.refreshReader(false)
+			return nil
+		}
+		if m.busy() {
+			m.stopActiveRequest()
+			m.refreshReader(false)
+			return nil
+		}
+		return m.leaveOrQuit()
+	case "j", "down":
+		m.reader.Scroll(1)
+	case "k", "up":
+		m.reader.Scroll(-1)
+	case "d", "ctrl+d", "pgdown", " ":
+		m.reader.Scroll(page)
+	case "u", "ctrl+u", "pgup":
+		m.reader.Scroll(-page)
+	case "g", "home":
+		m.reader.Top()
+	case "G", "end":
+		m.reader.Bottom()
+	case "tab":
+		if idx := m.currentTurn(); idx >= 0 && len(m.turns[idx].Sources) > 0 {
+			m.focus = focusSources
+		}
+		return nil
+	case "f", "i", "enter":
+		return m.focusInput()
+	case "/":
+		m.focus = focusFind
+		m.find.SetValue(m.findQuery)
+		m.find.CursorEnd()
+		return m.find.Focus()
+	case "n", "N":
+		if len(m.findMatches) > 0 {
+			step := 1
+			if msg.String() == "N" {
+				step = len(m.findMatches) - 1
+			}
+			m.findIndex = (m.findIndex + step) % len(m.findMatches)
+			m.jumpToFindMatch()
+		}
+		return nil
+	case "y":
+		return m.copyAnswer()
+	case "Y":
+		return m.openCodePicker()
+	case "e":
+		if m.hasPipedInput() {
+			m.pipedExpanded = !m.pipedExpanded
+			m.refreshReader(false)
+		}
+		return nil
+	case "p":
+		m.printOnExit = !m.printOnExit
+		if m.printOnExit {
+			return m.flash("The chat will print when you quit", "success")
+		}
+		return m.flash("The chat will not print when you quit", "warning")
+	case "r":
+		if idx := m.currentTurn(); idx >= 0 && !m.busy() && m.turns[idx].Error != "" {
+			return m.retryLastTurn()
+		}
+		return nil
+	default:
+		return nil
+	}
+	m.autoScroll = m.reader.AtBottom()
+	if m.autoScroll {
+		m.newContent = false
+	}
+	return nil
+}
+
+func (m *model) handleFindKey(msg tea.KeyMsg) tea.Cmd {
+	switch msg.String() {
+	case "esc":
+		m.find.Blur()
+		m.focus = focusReader
+		return nil
+	case "enter":
+		m.find.Blur()
+		m.focus = focusReader
+		m.findQuery = strings.TrimSpace(m.find.Value())
+		m.findIndex = 0
+		m.recomputeFindMatches()
+		if m.findQuery != "" && len(m.findMatches) == 0 {
+			return m.flash("No matches", "warning")
+		}
+		m.jumpToFindMatch()
+		return nil
+	}
+	var cmd tea.Cmd
+	m.find, cmd = m.find.Update(msg)
+	m.findQuery = strings.TrimSpace(m.find.Value())
+	m.recomputeFindMatches()
+	return cmd
+}
+
+func (m *model) jumpToFindMatch() {
+	if len(m.findMatches) == 0 {
+		return
+	}
+	m.reader.offset = m.findMatches[m.findIndex] - m.reader.height/2
+	m.reader.clamp()
+	m.autoScroll = m.reader.AtBottom()
+}
+
+func (m *model) handleSourcesKey(msg tea.KeyMsg) tea.Cmd {
+	idx := m.currentTurn()
+	if idx < 0 || len(m.turns[idx].Sources) == 0 {
+		m.focus = focusReader
+		return nil
+	}
+	sources := m.turns[idx].Sources
+	switch msg.String() {
+	case "tab", "esc", "q":
+		m.focus = focusReader
+	case "j", "down":
+		m.sourceIndex = min(m.sourceIndex+1, len(sources)-1)
+	case "k", "up":
+		m.sourceIndex = max(m.sourceIndex-1, 0)
+	case "o", "enter":
+		return openSourceCmd(sources[m.sourceIndex].URL, m.config.Browser)
+	case "y":
+		return copyTextCmd(sources[m.sourceIndex].URL, "link", 0)
+	}
+	return nil
+}
+
+func (m *model) copyAnswer() tea.Cmd {
+	answer := m.currentAnswer()
+	if answer == "" {
+		return m.flash("Nothing to copy yet", "warning")
+	}
+	return copyTextCmd(answer, "answer", lineCount(answer))
+}
+
+func (m *model) openCodePicker() tea.Cmd {
+	blocks := extractCodeBlocks(m.currentAnswer())
+	switch len(blocks) {
+	case 0:
+		return m.flash("No code blocks in this answer", "warning")
+	case 1:
+		return copyTextCmd(blocks[0].Content, "code block", lineCount(blocks[0].Content))
+	}
+	m.codeBlocks, m.codeIndex = blocks, 0
+	m.input.Blur()
+	m.focus = focusCodes
+	return nil
+}
+
+func (m *model) closePicker() tea.Cmd {
+	if m.fullscreen && len(m.turns) > 0 {
+		m.focus = focusReader
+		return nil
+	}
+	m.focus = focusInput
+	return m.input.Focus()
+}
+
+func (m *model) handleCodesKey(msg tea.KeyMsg) tea.Cmd {
+	switch key := msg.String(); key {
+	case "esc", "q":
+		return m.closePicker()
+	case "j", "down":
+		m.codeIndex = min(m.codeIndex+1, len(m.codeBlocks)-1)
+	case "k", "up":
+		m.codeIndex = max(m.codeIndex-1, 0)
+	case "enter":
+		block := m.codeBlocks[m.codeIndex]
+		return tea.Batch(m.closePicker(), copyTextCmd(block.Content, "code block", lineCount(block.Content)))
+	default:
+		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
+			if i := int(key[0] - '1'); i < len(m.codeBlocks) {
+				block := m.codeBlocks[i]
+				return tea.Batch(m.closePicker(), copyTextCmd(block.Content, "code block", lineCount(block.Content)))
+			}
+		}
+	}
+	return nil
+}
+
+func (m *model) handleResumeKey(msg tea.KeyMsg) tea.Cmd {
+	switch msg.String() {
+	case "esc", "q":
+		return m.closePicker()
+	case "j", "down":
+		m.resumeIndex = min(m.resumeIndex+1, max(0, len(m.resumeCandidates)-1))
+	case "k", "up":
+		m.resumeIndex = max(m.resumeIndex-1, 0)
+	case "enter":
+		if len(m.resumeCandidates) == 0 {
+			return m.closePicker()
+		}
+		records, err := loadResumeRecords(m.historyStore, m.resumeCandidates[m.resumeIndex].ID)
+		if err != nil {
+			return m.flash(err.Error(), "error")
+		}
+		return m.resumeHistoryRecords(records)
+	}
+	return nil
+}

@@ -51,19 +51,19 @@ func validateBaseURL(baseURL, defaultURL, fieldName string, requireTLSForRemote 
 	return strings.TrimRight(parsed.String(), "/"), parsed, nil
 }
 
+// cgnat is 100.64.0.0/10, used by Tailscale and carrier NAT.
+var cgnat = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
+
+// isLocalEndpointHost reports whether host is on this machine or a private
+// network, where plain http is acceptable.
 func isLocalEndpointHost(host string) bool {
 	host = strings.TrimSpace(strings.Trim(strings.ToLower(host), "[]"))
 	if host == "" {
 		return false
 	}
-	if host == "localhost" || strings.HasSuffix(host, ".local") {
-		return true
-	}
-
 	ip := net.ParseIP(host)
 	if ip == nil {
-		return false
+		return host == "localhost" || strings.HasSuffix(host, ".local") || !strings.Contains(host, ".")
 	}
-
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified()
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() || cgnat.Contains(ip)
 }

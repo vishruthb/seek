@@ -79,6 +79,10 @@ func (h *HistoryStore) Save(record *SearchRecord) (int64, error) {
 	if record == nil {
 		return 0, errors.New("search record is nil")
 	}
+	if year := record.CreatedAt.UTC().Year(); !record.CreatedAt.IsZero() && (year < 0 || year > 9999) {
+		// RFC 3339 has four-digit years; such a row could not be read back.
+		return 0, fmt.Errorf("created_at year %d is outside 0-9999", year)
+	}
 
 	sourcesJSON, err := json.Marshal(record.Sources)
 	if err != nil {
@@ -533,7 +537,11 @@ func buildFTSQuery(query string) string {
 		parts = append(parts, token+"*")
 	}
 	if len(parts) == 0 {
-		return strings.TrimSpace(query)
+		// No ASCII word characters (e.g. CJK text or only punctuation): match
+		// the text as one FTS5 string so quotes, operators and NUL bytes
+		// cannot cause a syntax error.
+		text := strings.ReplaceAll(strings.TrimSpace(query), "\x00", "")
+		return `"` + strings.ReplaceAll(text, `"`, `""`) + `"`
 	}
 	return strings.Join(parts, " AND ")
 }

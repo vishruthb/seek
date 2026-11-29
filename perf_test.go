@@ -1,7 +1,6 @@
 package main
 
 import (
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -17,13 +16,11 @@ func answerOfSize(bytes int) string {
 // streamCost streams answer in 4-byte tokens through Update the way Bubble
 // Tea would: View after every message, and one render frame per
 // tokensPerFrame tokens. It returns the CPU time per token.
-func streamCost(t testing.TB, answer string, tokensPerFrame int) time.Duration {
-	m := NewModel(DefaultConfig(), "", &fakeSearchProvider{}, &fakeLLMProvider{name: "x"})
-	m.width, m.height = 120, 40
-	m.applyLayout()
-	m.beginQuery("q", false)
-	m.searching = false
-	m.waitingFirstToken = true
+func streamCost(t testing.TB, cfg Config, answer string, tokensPerFrame int) time.Duration {
+	m := NewModel(cfg, "", &fakeSearchProvider{}, &fakeLLMProvider{name: "x"})
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	m.startTurn(Turn{Query: "q"}, false)
+	m.phase = phaseReading
 
 	start := time.Now()
 	tokens := 0
@@ -47,18 +44,24 @@ func streamCost(t testing.TB, answer string, tokensPerFrame int) time.Duration {
 
 // Baseline before this change, measured on the same machine with the same
 // answers (render + View per token): 3 KB 15.6ms/token, 12 KB 153ms/token.
+// The budget is 1ms per token, 150x under the old 12 KB cost, so the test
+// stays meaningful on slow CI machines.
 func TestStreamingRenderBudget(t *testing.T) {
-	if os.Getenv("SEEK_PERF") == "" {
-		t.Skip("set SEEK_PERF=1 to measure streaming render cost")
-	}
 	for _, tc := range []struct {
 		name  string
 		bytes int
 	}{{"3KB", 3 * 1024}, {"12KB", 12 * 1024}} {
 		// 8 tokens per 33ms frame is ~240 tokens/s; 1 is the worst case.
-		for _, perFrame := range []int{8, 1} {
-			cost := streamCost(t, answerOfSize(tc.bytes), perFrame)
-			t.Logf("%s tokens/frame=%d: %s per token", tc.name, perFrame, cost)
+		for _, display := range []string{"inline", "fullscreen"} {
+			cfg := DefaultConfig()
+			cfg.Display = display
+			for _, perFrame := range []int{8, 1} {
+				cost := streamCost(t, cfg, answerOfSize(tc.bytes), perFrame)
+				t.Logf("%s %s tokens/frame=%d: %s per token", tc.name, display, perFrame, cost)
+				if cost > time.Millisecond {
+					t.Errorf("%s %s: %s per token is over the 1ms budget", tc.name, display, cost)
+				}
+			}
 		}
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	historypkg "seek/history"
 	llmpkg "seek/llm"
@@ -97,7 +98,28 @@ func (b *middleTruncatingBuffer) String() string {
 	if !b.truncated {
 		return b.head.String()
 	}
-	return b.head.String() + string(b.tail)
+	head, tail := b.head.Bytes(), b.tail
+	if b.total > pipeInputByteLimit {
+		// The middle was dropped: do not keep half of a UTF-8 sequence on
+		// either side of the cut (matches truncateMiddleBytes).
+		head = trimPartialRuneEnd(head)
+		for len(tail) > 0 && !utf8.RuneStart(tail[0]) {
+			tail = tail[1:]
+		}
+	}
+	return string(head) + string(tail)
+}
+
+func trimPartialRuneEnd(p []byte) []byte {
+	for i := len(p) - 1; i >= 0 && len(p)-i <= utf8.UTFMax; i-- {
+		if utf8.RuneStart(p[i]) {
+			if !utf8.FullRune(p[i:]) {
+				return p[:i]
+			}
+			return p
+		}
+	}
+	return p
 }
 
 func lastErrorCommandPath() string {

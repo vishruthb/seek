@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/BurntSushi/toml"
 
@@ -190,6 +191,9 @@ func (c *Config) normalize() {
 			}
 		}
 		c.Keys = keys
+	}
+	if len(c.Keys) == 0 {
+		c.Keys = nil
 	}
 
 	if strings.TrimSpace(strings.ToLower(c.SearchDepth)) == "advanced" {
@@ -377,7 +381,12 @@ func writeConfigFile(path string, cfg Config) error {
 		return fmt.Errorf("write config: %w", err)
 	}
 	defer os.Remove(tmp.Name())
-	if _, err := tmp.WriteString(renderConfigTOML(cfg)); err != nil {
+	rendered, err := renderConfigTOML(cfg)
+	if err != nil {
+		tmp.Close()
+		return err
+	}
+	if _, err := tmp.WriteString(rendered); err != nil {
 		tmp.Close()
 		return fmt.Errorf("write config: %w", err)
 	}
@@ -394,38 +403,50 @@ func writeConfigFile(path string, cfg Config) error {
 	return nil
 }
 
-func renderConfigTOML(cfg Config) string {
+func renderConfigTOML(cfg Config) (string, error) {
 	var b strings.Builder
+	var bad error
+	str := func(value string) string {
+		quoted, err := tomlString(value)
+		if err != nil && bad == nil {
+			bad = err
+		}
+		return quoted
+	}
 	line := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
+	defaults := DefaultConfig()
 	line("# seek configuration")
 	line("")
-	if cfg.Provider != "" || cfg.LLMBackend == "" {
-		line("# Answer model. provider is one of: %s, or custom (set base_url).", strings.Join(llm.PresetNames(), ", "))
-		line("provider = %q", cfg.Provider)
-		line("model = %q", cfg.Model)
-		line("base_url = %q", cfg.BaseURL)
-	} else {
-		line("llm_backend = %q", cfg.LLMBackend)
-		line("ollama_url = %q", cfg.OllamaURL)
-		line("ollama_model = %q", cfg.OllamaModel)
-		line("openai_api_key = %q", cfg.OpenAIAPIKey)
-		line("openai_base_url = %q", cfg.OpenAIBaseURL)
-		line("openai_model = %q", cfg.OpenAIModel)
-	}
+	line("# Answer model. provider is one of: %s, or custom (set base_url).", strings.Join(llm.PresetNames(), ", "))
+	line("provider = %s", str(cfg.Provider))
+	line("model = %s", str(cfg.Model))
+	line("base_url = %s", str(cfg.BaseURL))
 	line("")
-	line("tavily_api_key = %q", cfg.TavilyAPIKey)
-	line("search_depth = %q", cfg.SearchDepth)
+	line("tavily_api_key = %s", str(cfg.TavilyAPIKey))
+	line("search_depth = %s", str(cfg.SearchDepth))
 	line("max_results = %d", cfg.MaxResults)
 	line("")
-	line("output_format = %q", cfg.OutputFormat)
-	line("theme = %q", cfg.Theme)
-	line("display = %q", cfg.Display)
+	line("output_format = %s", str(cfg.OutputFormat))
+	line("theme = %s", str(cfg.Theme))
+	line("display = %s", str(cfg.Display))
 	line("print_on_exit = %t", cfg.PrintOnExit)
-	line("browser = %q", cfg.Browser)
+	line("browser = %s", str(cfg.Browser))
 	line("max_turns = %d", cfg.MaxTurns)
 	line("history_enabled = %t", cfg.HistoryEnabled)
 	if cfg.HistoryDBPath != DefaultHistoryDBPath() {
-		line("history_db_path = %q", cfg.HistoryDBPath)
+		line("history_db_path = %s", str(cfg.HistoryDBPath))
+	}
+	legacy := cfg.LLMBackend != "" || cfg.OllamaURL != defaults.OllamaURL || cfg.OllamaModel != defaults.OllamaModel ||
+		cfg.OpenAIAPIKey != "" || cfg.OpenAIBaseURL != defaults.OpenAIBaseURL || cfg.OpenAIModel != defaults.OpenAIModel
+	if legacy {
+		line("")
+		line("# Legacy backend settings, used when provider is empty.")
+		line("llm_backend = %s", str(cfg.LLMBackend))
+		line("ollama_url = %s", str(cfg.OllamaURL))
+		line("ollama_model = %s", str(cfg.OllamaModel))
+		line("openai_api_key = %s", str(cfg.OpenAIAPIKey))
+		line("openai_base_url = %s", str(cfg.OpenAIBaseURL))
+		line("openai_model = %s", str(cfg.OpenAIModel))
 	}
 	if len(cfg.Keys) > 0 {
 		names := make([]string, 0, len(cfg.Keys))
@@ -437,16 +458,49 @@ func renderConfigTOML(cfg Config) string {
 		line("# API keys by provider. Env vars such as OPENROUTER_API_KEY take precedence.")
 		line("[keys]")
 		for _, name := range names {
-			line("%s = %q", tomlKey(name), cfg.Keys[name])
+			line("%s = %s", tomlKey(name), str(cfg.Keys[name]))
 		}
 	}
-	return b.String()
+	return b.String(), bad
+}
+
+// tomlString quotes value as a TOML basic string. TOML files must be UTF-8,
+// so invalid UTF-8 is an error rather than a file that fails to load.
+func tomlString(value string) (string, error) {
+	if !utf8.ValidString(value) {
+		return `""`, fmt.Errorf("config value %q is not valid UTF-8", value)
+	}
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range value {
+		switch r {
+		case '"':
+			b.WriteString(`\"`)
+		case '\\':
+			b.WriteString(`\\`)
+		case '\n':
+			b.WriteString(`\n`)
+		case '\t':
+			b.WriteString(`\t`)
+		case '\r':
+			b.WriteString(`\r`)
+		default:
+			if r < 0x20 || r == 0x7f {
+				fmt.Fprintf(&b, `\u%04X`, r)
+			} else {
+				b.WriteRune(r)
+			}
+		}
+	}
+	b.WriteByte('"')
+	return b.String(), nil
 }
 
 func tomlKey(name string) string {
 	for _, r := range name {
 		if !(r == '-' || r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
-			return fmt.Sprintf("%q", name)
+			quoted, _ := tomlString(name)
+			return quoted
 		}
 	}
 	return name

@@ -348,7 +348,10 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 		PipedInput:     pipedInput,
 	})
 
-	programOptions := []tea.ProgramOption{tea.WithAltScreen()}
+	var programOptions []tea.ProgramOption
+	if cfg.Display == "fullscreen" {
+		programOptions = append(programOptions, tea.WithAltScreen())
+	}
 	var ttyInput *os.File
 	if pipedInput != nil {
 		var err error
@@ -360,19 +363,16 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 		defer ttyInput.Close()
 		programOptions = append(programOptions, tea.WithInput(ttyInput))
 	}
-	program := tea.NewProgram(m, programOptions...)
-	finalModel, err := program.Run()
+	finalModel, err := tea.NewProgram(m, programOptions...).Run()
 	if err != nil {
 		fmt.Fprintf(stderr, "seek: %v\n", err)
 		return 1
 	}
-
-	if app, ok := finalModel.(*model); ok && app.ShouldPrintOnExit() {
-		if output := strings.TrimSpace(app.FinalOutput()); output != "" {
+	if app, ok := finalModel.(*model); ok {
+		if output := app.FinalOutput(); strings.TrimSpace(output) != "" {
 			fmt.Fprintln(stdout, output)
 		}
 	}
-
 	return 0
 }
 

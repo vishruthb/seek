@@ -93,11 +93,16 @@ type blockCache struct {
 }
 
 func (c *blockCache) render(key, md string, renderBlock func(string) string) string {
+	return c.renderBlocks(key, splitMarkdownBlocks(md), renderBlock)
+}
+
+// renderBlocks renders each block, reusing cached output, and joins blocks
+// with one blank line.
+func (c *blockCache) renderBlocks(key string, blocks []string, renderBlock func(string) string) string {
 	if c.key != key {
 		c.key = key
 		c.blocks = nil
 	}
-	blocks := splitMarkdownBlocks(md)
 	next := make(map[string]string, len(blocks))
 	parts := make([]string, 0, len(blocks))
 	for _, block := range blocks {

@@ -89,53 +89,61 @@ func OpenBrowser(targetURL string, browser string) error {
 	}
 }
 
+// splitCommandLine splits a browser command the way a POSIX shell would:
+// single quotes keep everything literal, and inside double quotes a
+// backslash only escapes " and \, so Windows paths survive.
 func splitCommandLine(command string) ([]string, error) {
-	command = strings.TrimSpace(command)
-	if command == "" {
-		return nil, nil
-	}
-
 	var (
-		args         []string
-		current      strings.Builder
-		quote        rune
-		escaped      bool
-		flushCurrent = func() {
-			if current.Len() > 0 {
-				args = append(args, current.String())
-				current.Reset()
-			}
-		}
+		args    []string
+		current strings.Builder
+		started bool
+		quote   rune
+		escaped bool
 	)
-
+	flush := func() {
+		if started {
+			args = append(args, current.String())
+			current.Reset()
+			started = false
+		}
+	}
 	for _, r := range command {
 		switch {
 		case escaped:
+			if quote == '"' && r != '"' && r != '\\' {
+				current.WriteRune('\\')
+			}
 			current.WriteRune(r)
 			escaped = false
+		case quote == '\'':
+			if r == '\'' {
+				quote = 0
+			} else {
+				current.WriteRune(r)
+			}
 		case r == '\\':
-			escaped = true
-		case quote != 0:
-			if r == quote {
+			escaped, started = true, true
+		case quote == '"':
+			if r == '"' {
 				quote = 0
 			} else {
 				current.WriteRune(r)
 			}
 		case r == '"' || r == '\'':
-			quote = r
+			quote, started = r, true
 		case r == ' ' || r == '\t' || r == '\n':
-			flushCurrent()
+			flush()
 		default:
 			current.WriteRune(r)
+			started = true
 		}
 	}
-
 	if escaped {
 		current.WriteRune('\\')
 	}
 	if quote != 0 {
 		return nil, fmt.Errorf("browser command has an unterminated quote")
 	}
-	flushCurrent()
+	flush()
 	return args, nil
 }

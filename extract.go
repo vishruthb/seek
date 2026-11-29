@@ -301,7 +301,7 @@ func truncateMiddleBytes(text string, limit int) string {
 		return text
 	}
 	if limit < 2 {
-		return text[:limit]
+		return safeBytePrefix(text, limit)
 	}
 	head := limit / 2
 	tail := limit - head

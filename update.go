@@ -28,9 +28,9 @@ const (
 )
 
 var (
-	versionTagRE          = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)`)
-	latestReleaseLookup   = fetchLatestReleaseTag
-	selfUpdateExecutor    = runInstallScriptUpdate
+	versionTagRE        = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)`)
+	latestReleaseLookup = fetchLatestReleaseTag
+	selfUpdateExecutor  = runInstallScriptUpdate
 )
 
 type releaseLatestPayload struct {

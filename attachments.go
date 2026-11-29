@@ -126,6 +126,10 @@ func activeAttachmentCompletion(value string, cursor int) (attachmentCompletion,
 			end = idx + 1
 			break
 		}
+		if runes[idx] == '@' && idx+1 < len(runes) && runes[idx+1] == '[' {
+			// The token under the cursor is unclosed; leave the next one alone.
+			break
+		}
 	}
 
 	return attachmentCompletion{
@@ -273,7 +277,13 @@ func loadAttachedFile(fullPath, displayPath string, totalBytes *int) (AttachedFi
 
 	truncated := len(data) > attachmentPerFileLimit
 	if truncated {
-		data = data[:attachmentPerFileLimit]
+		// Cut on a rune boundary so a valid UTF-8 file stays valid; back off
+		// at most one partial rune so binary data is still rejected below.
+		cut := attachmentPerFileLimit
+		for i := 1; i < utf8.UTFMax && !utf8.RuneStart(data[cut]); i++ {
+			cut--
+		}
+		data = data[:cut]
 	}
 
 	if bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
@@ -313,7 +323,12 @@ func shouldSkipAttachmentDir(name string) bool {
 	}
 }
 
+// shouldSkipAttachmentFile also skips names with "]", which the @[path]
+// syntax cannot express.
 func shouldSkipAttachmentFile(name string) bool {
+	if strings.Contains(name, "]") {
+		return true
+	}
 	name = strings.TrimSpace(name)
 	return name == "" || strings.HasPrefix(name, ".")
 }

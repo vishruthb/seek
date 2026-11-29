@@ -85,7 +85,9 @@ func validateExternalURL(raw string) (string, error) {
 
 	switch strings.ToLower(parsed.Scheme) {
 	case "http", "https":
-		return parsed.String(), nil
+		// An empty fragment is dropped by String(), which can expose
+		// trailing spaces from the query; trim so the result is a fixpoint.
+		return strings.TrimSpace(parsed.String()), nil
 	default:
 		return "", fmt.Errorf("blocked non-http URL scheme %q", parsed.Scheme)
 	}

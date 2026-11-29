@@ -145,7 +145,8 @@ Return one JSON object and nothing else:
 
 Rules:
 - Quote blocks carry the answer. Pick sentences that actually answer the question: reasons, conditions, concrete experience, examples. Skip sentences that only mention the topic.
-- Read the question generously. Writers rarely use its exact words: an account of costs, failures or regrets answers "what breaks", and a comparison of cases answers "when". Use the closest real evidence rather than returning nothing.
+- First decide whether the passages are about the question's subject at all. If they are about a different subject, return {"blocks":[],"gap":"..."}. Never stretch an excerpt about one subject to answer a question about another, and never write a connection that supplies the missing link.
+- When the passages are on the subject, read the question generously. Writers rarely use its exact words: an account of costs, failures or regrets answers "what breaks", and a comparison of cases answers "when".
 - A quote block uses sentences from ONE passage, in their original order. Prefer consecutive sentences. Whenever you quote a claim, also quote the sentence that limits it ("only", "unless", "in our case", "with three engineers").
 - "emphasize" lists the single sentence in the block that most directly answers the question.
 - Use 2 to 5 quote blocks from at least two different passages when the evidence allows. Do not quote two passages that make the same point.

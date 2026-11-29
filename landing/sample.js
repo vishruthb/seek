@@ -4,6 +4,7 @@ window.SEEK_SAMPLE = {
   sample: true,
   question: "How does seek keep quotes exact?",
   answer: {
+    gist: "seek copies quoted sentences out of its database instead of letting the model write them, then has a second call check the result.",
     blocks: [
       {
         type: "quote",
@@ -22,7 +23,8 @@ window.SEEK_SAMPLE = {
         kind: "para",
         permalink: "https://github.com/vishruthb/seek#how-an-answer-is-made",
         sentences: [
-          { text: "The only generated text is the short connecting lines between excerpts, and they are always marked.", emphasis: true }
+          { text: "The only generated text is a one-sentence summary and the short lines that link one quote to the next.", emphasis: true },
+          { text: "It is always set apart from the quotes." }
         ]
       },
       {
@@ -31,8 +33,8 @@ window.SEEK_SAMPLE = {
         kind: "para",
         permalink: "https://github.com/vishruthb/seek#how-an-answer-is-made",
         sentences: [
-          { text: "A second model call checks the arrangement against the source passages." },
-          { text: "It removes connections the sources do not support and excerpts that would mislead out of context.", emphasis: true }
+          { text: "A second model call checks the answer against the source passages." },
+          { text: "It removes a summary or linking line the sources do not support, and quotes that would mislead out of context.", emphasis: true }
         ]
       }
     ],

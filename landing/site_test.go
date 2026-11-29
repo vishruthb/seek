@@ -33,7 +33,7 @@ func TestSampleExcerptsAreVerbatimFromREADME(t *testing.T) {
 }
 
 func TestSiteFilesAreEmbedded(t *testing.T) {
-	for _, name := range []string{"index.html", "styles.css", "app.js", "sample.js", "favicon.svg", "install.sh"} {
+	for _, name := range []string{"index.html", "styles.css", "app.js", "sample.js", "favicon.svg", "install.sh", "fonts/nunito.woff2", "fonts/OFL.txt"} {
 		info, err := fs.Stat(FS, name)
 		if err != nil {
 			t.Errorf("%s: %v", name, err)

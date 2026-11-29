@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>seek</title>
-  <meta name="description" content="seek answers questions with verbatim excerpts from essays, discussions and expert answers stored on your machine, and marks every word it adds.">
+  <meta name="description" content="seek reads essays, discussions and expert answers, keeps them on your machine, and answers a question with the few sentences that answer it, quoted exactly.">
   <meta property="og:title" content="seek">
-  <meta property="og:description" content="Answers made from other people's writing. Local corpus, verbatim excerpts, marked connections.">
+  <meta property="og:description" content="Answers made from other people's writing, quoted exactly, from a library on your machine.">
   <meta property="og:type" content="website">
   <meta name="color-scheme" content="light">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -16,7 +16,7 @@
   <header class="nav">
     <a class="wordmark" href="#/">seek</a>
     <nav class="nav-links" aria-label="Main">
-      <a href="#/corpus" id="nav-corpus" data-local>Corpus</a>
+      <a href="#/library" id="nav-library" data-local>Library</a>
       <a href="https://github.com/vishruthb/seek" rel="noreferrer">GitHub</a>
     </nav>
   </header>
@@ -25,15 +25,15 @@
     <div id="view-home">
       <section class="hero">
         <h1>Answers made from other people's writing</h1>
-        <p class="lede">seek keeps a library of essays, discussions and expert answers on your machine. It replies with verbatim excerpts and marks every word it adds.</p>
+        <p class="lede">seek reads essays, discussions and expert answers and keeps them on your machine. Ask a question and it replies with the few sentences that answer it, quoted exactly.</p>
 
         <form class="ask" id="ask-form" data-local autocomplete="off">
           <label class="sr-only" for="ask-input">Question</label>
           <input class="input" id="ask-input" name="q" type="text" placeholder="Ask a question" maxlength="2000" required>
           <button class="btn btn-primary" type="submit">Ask</button>
         </form>
+        <div id="matches" class="matches" data-local aria-live="polite"></div>
         <div class="chips" id="examples" data-local></div>
-        <div id="home-web-mode" data-local></div>
 
         <div class="snippet" data-landing>
           <code id="install-command">curl -fsSL https://seekcli.vercel.app/install.sh | sh</code>
@@ -53,35 +53,35 @@
         <h2>How it works</h2>
         <div class="rows">
           <div class="row">
-            <h3>Where do the excerpts come from?</h3>
-            <p>Your corpus. It holds the pages, feeds, sitemaps and threads you pull, plus what seek reads while answering. For new topics it searches Hacker News and Stack Exchange, and the wider web if you add a Tavily key.</p>
+            <h3>Where do the quotes come from?</h3>
+            <p>Your library. It holds the pages, feeds, sitemaps and threads you pull, plus what seek reads while answering. For new topics it searches Hacker News and Stack Exchange, and the wider web if you add a Tavily key.</p>
           </div>
           <div class="row">
             <h3>What does the model write?</h3>
-            <p>The connecting lines between excerpts and the note on what the sources leave out. For quotes it returns sentence ids, and seek copies those sentences from its database.</p>
+            <p>A one-sentence summary, the short lines that link one quote to the next, and the note on what the sources leave out. It never writes a quote. It picks sentences by id, and seek copies them from its database.</p>
           </div>
           <div class="row">
             <h3>What gets checked?</h3>
-            <p>A second model call reads the arrangement against the source passages. It removes connections the sources do not support and excerpts that mislead out of context. It can also extend an excerpt with a qualification that was left out.</p>
+            <p>A second model call reads the answer against the source passages. It removes a summary or linking line the sources do not support and quotes that mislead out of context. It can also add back a qualification that was left out.</p>
           </div>
           <div class="row">
             <h3>What leaves my machine?</h3>
-            <p>Your question and the passages retrieved for it go to the model you configure. Search queries go to Hacker News and Stack Exchange when seek reads the web. With Ollama the model runs locally. The corpus is one SQLite file in <code>~/.config/seek</code>.</p>
+            <p>Your question and the passages retrieved for it go to the model you configure. Search queries go to Hacker News and Stack Exchange when seek reads the web. With Ollama the model runs locally. The library is one SQLite file in <code>~/.config/seek</code>.</p>
           </div>
         </div>
       </section>
 
-      <section class="section">
+      <section class="section" data-landing>
         <h2>From the terminal</h2>
         <div class="terminal">
           <div class="terminal-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-<pre><span class="comment"># add a feed, a page, a sitemap or a thread to your corpus</span>
+<pre><span class="comment"># add a feed, a page, a sitemap or a thread to your library</span>
 seek pull https://jvns.ca/atom.xml
 
 <span class="comment"># ask from the shell, or run plain `seek` for the terminal UI</span>
 seek ask "when does semantic search lose to keyword search?"
 
-<span class="comment"># search your corpus without a model</span>
+<span class="comment"># search your library without a model</span>
 seek search "microservices small team"
 
 <span class="comment"># run the engine and this page on your machine</span>
@@ -106,13 +106,12 @@ seek serve</pre>
           <input class="input" id="follow-input" name="q" type="text" placeholder="Ask a follow-up" maxlength="2000" required>
           <button class="btn btn-primary" type="submit">Ask</button>
         </form>
-        <div id="follow-web-mode"></div>
       </div>
     </div>
 
-    <div id="view-corpus" class="view-corpus" hidden>
-      <h1>Corpus</h1>
-      <p class="summary" id="corpus-summary"></p>
+    <div id="view-library" class="view-library" hidden>
+      <h1>Library</h1>
+      <p class="receipt" id="library-summary"></p>
       <form class="field" id="pull-form" autocomplete="off">
         <label for="pull-input">Add a page, feed, sitemap or hn:id</label>
         <div class="ask">
@@ -122,6 +121,7 @@ seek serve</pre>
       </form>
       <div class="pull-log" id="pull-log" role="status" hidden></div>
       <div class="source-list" id="source-list"></div>
+      <div id="library-web-mode"></div>
     </div>
   </main>
 

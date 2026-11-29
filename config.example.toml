@@ -1,8 +1,8 @@
 # === Answer engine ===
-# "excerpts" answers with verbatim passages from your local corpus.
+# "excerpts" answers with verbatim passages from your local library.
 # "classic" summarises live web search results and needs a Tavily key.
 engine = "excerpts"
-# Read the web while answering: "auto" (only when the corpus is thin), "always", "never"
+# Read the web while answering: "auto" (only when the library is thin), "always", "never"
 web = "auto"
 # Check each composed answer against its sources with a second model call
 verify = true
@@ -10,7 +10,7 @@ verify = true
 embed_backend = "auto"
 # Leave empty for the backend default (nomic-embed-text / text-embedding-3-small)
 embed_model = ""
-# Where the corpus lives (default ~/.config/seek/corpus.db)
+# Where the library lives (default ~/.config/seek/corpus.db)
 # corpus_db_path = ""
 # `seek serve` address, and extra web origins allowed to call its API
 # serve_addr = "127.0.0.1:7335"

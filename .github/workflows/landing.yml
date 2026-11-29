@@ -32,6 +32,7 @@ jobs:
         run: |
           mkdir -p _site
           cp landing/index.html landing/styles.css landing/app.js landing/sample.js landing/favicon.svg landing/install.sh _site/
+          cp -r landing/fonts _site/fonts
 
       - uses: actions/upload-pages-artifact@v3
         with:

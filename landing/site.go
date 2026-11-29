@@ -6,5 +6,5 @@ package landing
 
 import "embed"
 
-//go:embed index.html styles.css app.js sample.js favicon.svg install.sh
+//go:embed index.html styles.css app.js sample.js favicon.svg install.sh fonts
 var FS embed.FS

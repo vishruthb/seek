@@ -17,13 +17,9 @@ checksums.txt
 *.tar.gz
 *.tgz
 
-# landing build artifacts
-/.pnpm-store/
-landing/node_modules/
-landing/.next/
-landing/out/
+# landing deploy state
 landing/.vercel/
-landing/tsconfig.tsbuildinfo
+/_site/
 
 # logs
 *.log

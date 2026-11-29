@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>seek</title>
+  <meta name="description" content="seek answers questions with verbatim excerpts from essays, discussions and expert answers stored on your machine, and marks every word it adds.">
+  <meta property="og:title" content="seek">
+  <meta property="og:description" content="Answers made from other people's writing. Local corpus, verbatim excerpts, marked connections.">
+  <meta property="og:type" content="website">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-mode="landing">
+  <header class="nav">
+    <a class="wordmark" href="#/">seek</a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="#/corpus" id="nav-corpus" data-local>Corpus</a>
+      <a href="https://github.com/vishruthb/seek" rel="noreferrer">GitHub</a>
+    </nav>
+  </header>
+
+  <main class="column">
+    <div id="view-home">
+      <section class="hero">
+        <h1>Answers made from other people's writing</h1>
+        <p class="lede">seek keeps a library of essays, discussions and expert answers on your machine. It replies with verbatim excerpts and marks every word it adds.</p>
+
+        <form class="ask" id="ask-form" data-local autocomplete="off">
+          <label class="sr-only" for="ask-input">Question</label>
+          <input class="input" id="ask-input" name="q" type="text" placeholder="Ask a question" maxlength="2000" required>
+          <button class="btn btn-primary" type="submit">Ask</button>
+        </form>
+        <div class="chips" id="examples" data-local></div>
+        <div id="home-web-mode" data-local></div>
+
+        <div class="snippet" data-landing>
+          <code id="install-command">curl -fsSL https://seekcli.vercel.app/install.sh | sh</code>
+          <button class="icon-button" type="button" data-copy="install-command" aria-label="Copy install command">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg>
+          </button>
+        </div>
+        <p class="after-install" data-landing>Then run <code>seek serve</code> and open <a href="http://127.0.0.1:7335">127.0.0.1:7335</a>.</p>
+      </section>
+
+      <section class="section" data-landing>
+        <h2>What an answer looks like</h2>
+        <div id="sample"></div>
+      </section>
+
+      <section class="section">
+        <h2>How it works</h2>
+        <div class="rows">
+          <div class="row">
+            <h3>Where do the excerpts come from?</h3>
+            <p>Your corpus. It holds the pages, feeds, sitemaps and threads you pull, plus what seek reads while answering. For new topics it searches Hacker News and Stack Exchange, and the wider web if you add a Tavily key.</p>
+          </div>
+          <div class="row">
+            <h3>What does the model write?</h3>
+            <p>The connecting lines between excerpts and the note on what the sources leave out. For quotes it returns sentence ids, and seek copies those sentences from its database.</p>
+          </div>
+          <div class="row">
+            <h3>What gets checked?</h3>
+            <p>A second model call reads the arrangement against the source passages. It removes connections the sources do not support and excerpts that mislead out of context. It can also extend an excerpt with a qualification that was left out.</p>
+          </div>
+          <div class="row">
+            <h3>What leaves my machine?</h3>
+            <p>Your question and the passages retrieved for it go to the model you configure. Search queries go to Hacker News and Stack Exchange when seek reads the web. With Ollama the model runs locally. The corpus is one SQLite file in <code>~/.config/seek</code>.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>From the terminal</h2>
+        <div class="terminal">
+          <div class="terminal-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+<pre><span class="comment"># add a feed, a page, a sitemap or a thread to your corpus</span>
+seek pull https://jvns.ca/atom.xml
+
+<span class="comment"># ask from the shell, or run plain `seek` for the terminal UI</span>
+seek ask "when does semantic search lose to keyword search?"
+
+<span class="comment"># search your corpus without a model</span>
+seek search "microservices small team"
+
+<span class="comment"># run the engine and this page on your machine</span>
+seek serve</pre>
+        </div>
+      </section>
+
+      <section class="section strip" data-landing>
+        <div>
+          <h2>Run seek on your machine</h2>
+          <p>A single binary that works with Ollama or any OpenAI-compatible API.</p>
+        </div>
+        <button class="btn btn-on-dark" type="button" data-copy="install-command">Copy install command</button>
+      </section>
+    </div>
+
+    <div id="view-answer" class="view-answer" hidden>
+      <div id="thread"></div>
+      <div class="follow" id="follow" hidden>
+        <form class="ask" id="follow-form" autocomplete="off">
+          <label class="sr-only" for="follow-input">Follow-up question</label>
+          <input class="input" id="follow-input" name="q" type="text" placeholder="Ask a follow-up" maxlength="2000" required>
+          <button class="btn btn-primary" type="submit">Ask</button>
+        </form>
+        <div id="follow-web-mode"></div>
+      </div>
+    </div>
+
+    <div id="view-corpus" class="view-corpus" hidden>
+      <h1>Corpus</h1>
+      <p class="summary" id="corpus-summary"></p>
+      <form class="field" id="pull-form" autocomplete="off">
+        <label for="pull-input">Add a page, feed, sitemap or hn:id</label>
+        <div class="ask">
+          <input class="input" id="pull-input" name="url" type="text" placeholder="https://example.com/feed.xml" required>
+          <button class="btn btn-primary" type="submit">Pull</button>
+        </div>
+      </form>
+      <div class="pull-log" id="pull-log" role="status" hidden></div>
+      <div class="source-list" id="source-list"></div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <a href="https://github.com/vishruthb/seek/blob/main/LICENSE" rel="noreferrer">MIT license</a>
+    <span id="footer-engine" data-local></span>
+  </footer>
+
+  <script src="sample.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

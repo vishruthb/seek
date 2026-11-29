@@ -24,31 +24,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: pnpm
-          cache-dependency-path: landing/pnpm-lock.yaml
-
       - uses: actions/configure-pages@v5
 
-      - name: Install dependencies
-        working-directory: landing
-        run: pnpm install --frozen-lockfile
-
-      - name: Build
-        working-directory: landing
-        env:
-          SEEK_BASE_PATH: /seek
-        run: pnpm build
+      # The site is plain HTML, CSS and JavaScript with relative URLs, so it
+      # is published as it is.
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          cp landing/index.html landing/styles.css landing/app.js landing/sample.js landing/favicon.svg landing/install.sh _site/
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: landing/out
+          path: _site
 
   deploy:
     needs: build

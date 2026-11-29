@@ -135,7 +135,7 @@ func (m *model) emptyState(width, height int) []string {
 	for i, line := range lines {
 		lines[i] = " " + m.styles.Accent.Render(line)
 	}
-	lines = append(lines, "", " "+m.styles.Muted.Render("Ask about your code or the web. / for commands, @[file] to attach a file."))
+	lines = append(lines, "", " "+m.styles.Muted.Render("/ for commands, @[file] to attach a file"))
 	pad := max(0, height-len(lines)-1)
 	return append(make([]string, pad), lines...)
 }
@@ -257,7 +257,7 @@ func (m *model) idleHint() string {
 	}
 	if len(m.turns) == 0 {
 		if !m.orchestrator.WebSearchEnabled() {
-			return "Web search is off until you set TAVILY_API_KEY. / for commands"
+			return "Set TAVILY_API_KEY to search the web"
 		}
 		return "/ for commands, @[file] to attach a file"
 	}

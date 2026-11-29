@@ -152,7 +152,7 @@ export const features = {
       text: "Answers print into your scrollback, so they stay after you quit. `ctrl+o` opens a full-screen reader with sources and find.",
     },
     {
-      title: "Bring any model",
+      title: "Any model provider",
       text: "Use your own key with OpenRouter, Groq, Cerebras, Hugging Face and more, or a local model. Switch mid-session with `/provider` and `/model`.",
     },
   ] satisfies Feature[],

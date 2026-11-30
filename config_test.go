@@ -233,3 +233,41 @@ func TestNormalizeKeepsEverySearchDepth(t *testing.T) {
 		}
 	}
 }
+
+// Picking a provider in /settings clears llm_backend. A key saved in the
+// legacy openai_* block for that same host must keep working.
+func TestProviderReusesLegacyKeyForTheSameHost(t *testing.T) {
+	clearProviderEnv(t)
+	cfg := DefaultConfig()
+	cfg.OpenAIBaseURL = "https://openrouter.ai/api"
+	cfg.OpenAIAPIKey = "sk-or-legacy"
+	cfg.OpenAIModel = "vendor/model:free"
+
+	cfg.Provider = "openrouter"
+	if got := cfg.resolveModel(); got.APIKey != "sk-or-legacy" || got.Model != "vendor/model:free" {
+		t.Fatalf("expected the legacy key and model for openrouter, got key=%q model=%q", got.APIKey, got.Model)
+	}
+	if keyState(cfg) != "set" {
+		t.Fatalf("expected the key to show as set, got %q", keyState(cfg))
+	}
+
+	// An explicit model or [keys] entry still wins.
+	cfg.Model = "other/model"
+	cfg.Keys = map[string]string{"openrouter": "sk-or-new"}
+	if got := cfg.resolveModel(); got.APIKey != "sk-or-new" || got.Model != "other/model" {
+		t.Fatalf("expected explicit settings to win, got key=%q model=%q", got.APIKey, got.Model)
+	}
+
+	// The key is never offered to another host.
+	cfg.Model, cfg.Keys = "", nil
+	for _, provider := range []string{"groq", "openai", "custom"} {
+		cfg.Provider = provider
+		if got := cfg.resolveModel(); got.APIKey != "" || got.Model == "vendor/model:free" {
+			t.Fatalf("%s got the openrouter key or model: key=%q model=%q", provider, got.APIKey, got.Model)
+		}
+	}
+	cfg.Provider, cfg.BaseURL = "openrouter", "https://proxy.example.com/v1"
+	if got := cfg.resolveModel(); got.APIKey != "" {
+		t.Fatalf("a custom base_url got the legacy key: %q", got.APIKey)
+	}
+}

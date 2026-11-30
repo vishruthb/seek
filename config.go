@@ -332,6 +332,18 @@ func (c Config) presetSettings(name string) modelSettings {
 	if settings.APIKey == "" {
 		settings.APIKey = c.Keys[preset.Name]
 	}
+	// The legacy openai_* settings name a host by URL. When that host is this
+	// provider, its key and model still apply, so picking the provider in
+	// /settings does not lose a key that is already saved. The key is never
+	// offered to any other host.
+	if legacy, ok := llm.PresetForBaseURL(c.OpenAIBaseURL); ok && legacy.Name == preset.Name && c.BaseURL == "" && c.OpenAIAPIKey != "" {
+		if settings.APIKey == "" {
+			settings.APIKey = c.OpenAIAPIKey
+		}
+		if c.OpenAIModel != "" {
+			settings.Model = c.OpenAIModel
+		}
+	}
 	if c.Model != "" {
 		settings.Model = c.Model
 	}

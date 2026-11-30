@@ -25,22 +25,22 @@
   --color-term-kihada: #dcae62;
 
   --font-*: initial;
-  --font-sans: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: var(--font-dm-mono), "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: var(--font-diatype), "ABC Diatype", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-diatype-mono), "ABC Diatype Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --text-*: initial;
   --text-display-xl: 64px;
   --text-display-xl--line-height: 70.4px;
   --text-display-xl--letter-spacing: -1.6px;
-  --text-display-xl--font-weight: 400;
+  --text-display-xl--font-weight: 500;
   --text-display-lg: 48px;
   --text-display-lg--line-height: 52.8px;
   --text-display-lg--letter-spacing: -1.2px;
-  --text-display-lg--font-weight: 400;
+  --text-display-lg--font-weight: 500;
   --text-display-hero-sm: 40px;
   --text-display-hero-sm--line-height: 44px;
   --text-display-hero-sm--letter-spacing: -1px;
-  --text-display-hero-sm--font-weight: 400;
+  --text-display-hero-sm--font-weight: 500;
   --text-display-md: 32px;
   --text-display-md--line-height: 40px;
   --text-display-md--letter-spacing: -0.8px;

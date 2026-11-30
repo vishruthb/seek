@@ -1,4 +1,4 @@
-// The brand mark: a small vermilion square, then the name in DM Mono.
+// The brand mark: a small vermilion square, then the name in Diatype Mono.
 export default function Wordmark({ text }: { text: string }) {
   return (
     <span className="inline-flex items-center gap-2 font-mono">

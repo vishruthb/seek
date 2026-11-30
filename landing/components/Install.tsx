@@ -24,7 +24,7 @@ export default function Install() {
         <ol className="m-0 mt-10 grid list-none gap-x-6 gap-y-8 p-0 md:grid-cols-3">
           {install.steps.map((step, index) => (
             <li key={step.title} className="min-w-0 border-t border-hairline pt-5">
-              <h3 className="flex gap-3 text-body-md font-medium text-ink">
+              <h3 className="flex gap-3 text-body-md font-bold text-ink">
                 <span className="font-mono text-body">{index + 1}</span>
                 {step.title}
               </h3>

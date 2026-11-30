@@ -33,6 +33,7 @@ const (
 	maxSuggestionRows = 6
 	maxSourceRows     = 4
 	maxPickerRows     = 10
+	maxSettingsRows   = 17
 )
 
 func (m *model) View() string {
@@ -54,6 +55,8 @@ func (m *model) inlineView() string {
 		body = m.resumeRows(width, maxPickerRows)
 	case focusCodes:
 		body = m.codeRows(width, maxPickerRows)
+	case focusSettings:
+		body = m.settingsRows(width, maxSettingsRows)
 	default:
 		body = m.liveLines(width)
 		if line := m.reasoningLine(width); line != "" {
@@ -97,6 +100,8 @@ func (m *model) fullscreenView() string {
 		body = indent(m.resumeRows(width-2, max(1, bodyHeight)))
 	case m.focus == focusCodes:
 		body = indent(m.codeRows(width-2, max(1, bodyHeight)))
+	case m.focus == focusSettings:
+		body = indent(m.settingsRows(width-2, max(1, bodyHeight)))
 	case len(m.turns) == 0 && m.overlay == "":
 		body = m.emptyState(width, bodyHeight)
 	default:
@@ -230,6 +235,8 @@ func (m *model) idleHint() string {
 		return "1-9 or enter copy  esc back"
 	case focusResume:
 		return "enter resume  esc back"
+	case focusSettings:
+		return settingsHelpLine(m)
 	case focusReader:
 		if m.overlay != "" {
 			return "esc back"

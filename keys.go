@@ -30,6 +30,8 @@ func (m *model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return m.handleCodesKey(msg)
 	case focusResume:
 		return m.handleResumeKey(msg)
+	case focusSettings:
+		return m.handleSettingsKey(msg)
 	default:
 		return m.handleReaderKey(msg)
 	}

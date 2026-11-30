@@ -13,8 +13,8 @@ func TestResolveThemePreferenceWithDetector(t *testing.T) {
 	if got := resolveThemePreferenceWithDetector("auto", func() string { return "light" }); got != "light" {
 		t.Fatalf("expected auto theme to resolve to light, got %q", got)
 	}
-	if got := resolveThemePreferenceWithDetector("auto", func() string { return "dark" }); got != "pastel" {
-		t.Fatalf("expected auto theme to resolve dark to pastel, got %q", got)
+	if got := resolveThemePreferenceWithDetector("auto", func() string { return "dark" }); got != "dark" {
+		t.Fatalf("expected auto theme to resolve dark, got %q", got)
 	}
 	if got := resolveThemePreferenceWithDetector("light", nil); got != "light" {
 		t.Fatalf("expected explicit light theme to stay light, got %q", got)
@@ -28,9 +28,9 @@ func TestDetectThemeFromColorFGBG(t *testing.T) {
 		want  string
 	}{
 		{name: "empty", value: "", want: ""},
-		{name: "dark background", value: "15;0", want: "pastel"},
+		{name: "dark background", value: "15;0", want: "dark"},
 		{name: "light background", value: "0;15", want: "light"},
-		{name: "triple format dark", value: "default;default;0", want: "pastel"},
+		{name: "triple format dark", value: "default;default;0", want: "dark"},
 		{name: "triple format light", value: "default;default;15", want: "light"},
 		{name: "invalid", value: "unknown", want: ""},
 	}

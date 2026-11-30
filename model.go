@@ -37,6 +37,7 @@ const (
 	focusFind
 	focusCodes
 	focusResume
+	focusSettings
 )
 
 type (
@@ -181,6 +182,10 @@ type model struct {
 	resumeCandidates []historypkg.SearchRecord
 	resumeIndex      int
 
+	edit            textinput.Model
+	settingsIndex   int
+	settingsEditing bool
+
 	suggest          suggestState
 	localFiles       []string
 	localFilesLoaded bool
@@ -210,6 +215,7 @@ func NewModelWithOptions(cfg Config, initialQuery string, searchProvider searchp
 		startedInline:          cfg.Display != "fullscreen",
 		input:                  newTextInput("› ", "Ask anything"),
 		find:                   newTextInput("/ ", "Find in answer"),
+		edit:                   newTextInput("", ""),
 		spinner:                spin,
 		llmProvider:            llmProvider,
 		orchestrator:           NewOrchestrator(searchProvider, llmProvider, cfg.MaxResults, cfg.OutputFormat, projectContext),
@@ -365,6 +371,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.input, cmd = m.input.Update(msg)
 	case focusFind:
 		m.find, cmd = m.find.Update(msg)
+	case focusSettings:
+		if m.settingsEditing {
+			m.edit, cmd = m.edit.Update(msg)
+		}
 	}
 	return m, cmd
 }
@@ -385,7 +395,7 @@ func (m *model) flashFor(text, kind string, duration time.Duration) tea.Cmd {
 func (m *model) applyThemeStyles() {
 	m.styles = ui.LoadTheme(resolveThemePreference(m.config.Theme))
 	m.spinner.Style = m.styles.Accent
-	for _, input := range []*textinput.Model{&m.input, &m.find} {
+	for _, input := range []*textinput.Model{&m.input, &m.find, &m.edit} {
 		input.PromptStyle = m.styles.Accent
 		input.PlaceholderStyle = m.styles.Muted
 		input.Cursor.Style = m.styles.Accent

@@ -58,7 +58,8 @@ func TestStreamingRenderBudget(t *testing.T) {
 			for _, perFrame := range []int{8, 1} {
 				cost := streamCost(t, cfg, answerOfSize(tc.bytes), perFrame)
 				t.Logf("%s %s tokens/frame=%d: %s per token", tc.name, display, perFrame, cost)
-				if cost > time.Millisecond {
+				// The race detector slows everything about tenfold; only log then.
+				if cost > time.Millisecond && !raceEnabled {
 					t.Errorf("%s %s: %s per token is over the 1ms budget", tc.name, display, cost)
 				}
 			}

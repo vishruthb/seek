@@ -105,7 +105,7 @@ With no question, seek opens the input. If it finds a project manifest in the cu
 
 By default seek runs inline: the question, the answer and its sources print into your terminal's scrollback as they finish, and the input stays at the bottom for follow-ups. Press `ctrl+o` for a full-screen reader with scrolling, a sources list and find. Press `q` to go back.
 
-To start in full screen, use `seek --fullscreen` or set `display = "fullscreen"`.
+To start in full screen, use `seek --fullscreen`, or make it the default in `/settings`.
 
 ### Pipe errors in
 
@@ -167,6 +167,7 @@ Type `/` in the input to see them all.
 
 | Command | |
 | --- | --- |
+| `/settings` | change and save defaults: start inline or full screen, theme, answer style, provider, model, keys, search, history |
 | `/provider <name> [model]` | switch provider for this session |
 | `/model <id>` | switch model; suggestions come from the provider's list |
 | `/models` | list models, free ones first |

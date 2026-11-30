@@ -112,7 +112,7 @@ func TestSurfaceSlashCommandsStayKnown(t *testing.T) {
 	for _, command := range []string{
 		"/new", "/resume", "/backend openai", "/mode concise", "/model m", "/depth basic",
 		"/results 5", "/toggle", "/context", "/history q", "/recent", "/stats",
-		"/clear-history", "/copy", "/show", "/status", "/help", "/exit", "/quit",
+		"/clear-history", "/copy", "/show", "/status", "/help", "/exit", "/quit", "/settings",
 	} {
 		m := NewModelWithOptions(DefaultConfig(), "", &fakeSearchProvider{}, &fakeLLMProvider{name: "fake/m"}, ModelOptions{})
 		m.width, m.height = 100, 30

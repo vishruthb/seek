@@ -571,3 +571,102 @@ func assertViewFits(t *testing.T, view string, width, height int) {
 		t.Fatalf("view does not fit %dx%d:\n%s", width, height, view)
 	}
 }
+
+func settingIndex(t *testing.T, label string) int {
+	t.Helper()
+	for i, item := range settingsList() {
+		if item.Label == label {
+			return i
+		}
+	}
+	t.Fatalf("no setting %q", label)
+	return -1
+}
+
+func TestSettingsChangeAndSaveDefaults(t *testing.T) {
+	clearProviderEnv(t)
+	m := newTestModel(t, DefaultConfig(), &fakeSearchProvider{}, &fakeLLMProvider{name: "fake/model"}, ModelOptions{HistoryStore: newHistoryStore(t)})
+	drive(m, m.runSlashCommand("/settings"))
+	if m.focus != focusSettings || !strings.Contains(stripANSI(m.View()), "Start in") {
+		t.Fatalf("expected the settings panel, got %q", stripANSI(m.View()))
+	}
+
+	// Start in: inline -> fullscreen, saved without switching this session.
+	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyRight}))
+	if cfg, _ := loadConfigFile(ConfigPath()); cfg.Display != "fullscreen" || m.fullscreen {
+		t.Fatalf("expected fullscreen saved as the default only, got %q fullscreen=%v", cfg.Display, m.fullscreen)
+	}
+
+	// Theme applies now and is saved.
+	m.settingsIndex = settingIndex(t, "Theme")
+	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyRight}))
+	if cfg, _ := loadConfigFile(ConfigPath()); cfg.Theme != "dark" || m.config.Theme != "dark" || m.styles.Name != "dark" {
+		t.Fatalf("expected dark theme applied and saved, got file=%q session=%q", cfg.Theme, m.config.Theme)
+	}
+
+	// A provider key is typed masked and never shown.
+	m.settingsIndex = settingIndex(t, "Provider")
+	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyLeft})) // ollama -> openai, a hosted provider
+	provider := m.config.resolveModel().Provider
+	if provider != "openai" {
+		t.Fatalf("expected openai, got %s", provider)
+	}
+	m.settingsIndex = settingIndex(t, "Provider key")
+	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}))
+	for _, r := range "sk-secret-123" {
+		m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	}
+	if strings.Contains(stripANSI(m.View()), "sk-secret-123") {
+		t.Fatalf("the key was shown while typing")
+	}
+	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyEnter}))
+	cfg, _ := loadConfigFile(ConfigPath())
+	if cfg.Keys[provider] != "sk-secret-123" || m.config.resolveModel().APIKey != "sk-secret-123" {
+		t.Fatalf("expected the key saved for %s and used now, got %v", provider, cfg.Keys)
+	}
+	if strings.Contains(stripANSI(m.View()), "sk-secret-123") {
+		t.Fatalf("the saved key is shown")
+	}
+
+	// History off stops saving immediately.
+	m.settingsIndex = settingIndex(t, "History")
+	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyRight}))
+	if m.historyStore != nil || m.config.HistoryEnabled {
+		t.Fatalf("expected history off for this session")
+	}
+
+	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyEsc}))
+	if m.focus != focusInput {
+		t.Fatalf("esc should close settings")
+	}
+}
+
+func TestSettingsProviderCycleSkipsCustomWithoutBaseURL(t *testing.T) {
+	clearProviderEnv(t)
+	m := newTestModel(t, DefaultConfig(), &fakeSearchProvider{}, &fakeLLMProvider{name: "fake/model"}, ModelOptions{})
+	choices := settingsList()[settingIndex(t, "Provider")].Choices(m)
+	for _, choice := range choices {
+		if choice == "custom" {
+			t.Fatalf("custom offered without a base_url")
+		}
+	}
+}
+
+func TestSettingsPanelFitsTerminal(t *testing.T) {
+	for _, size := range [][2]int{{42, 16}, {80, 24}, {120, 40}} {
+		for _, display := range []string{"inline", "fullscreen"} {
+			cfg := DefaultConfig()
+			cfg.Display = display
+			m := newTestModel(t, cfg, &fakeSearchProvider{}, &fakeLLMProvider{name: "fake/model"}, ModelOptions{})
+			m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
+			m.runSlashCommand("/settings")
+			for i := range settingsList() {
+				m.settingsIndex = i
+				assertViewFits(t, m.View(), m.width, m.height)
+			}
+			m.settingsIndex = settingIndex(t, "Model")
+			m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+			assertViewFits(t, m.View(), m.width, m.height)
+		}
+	}
+}

@@ -13,7 +13,7 @@ import (
 	"github.com/muesli/termenv"
 )
 
-const fallbackResolvedTheme = "pastel"
+const fallbackResolvedTheme = "dark"
 
 func resolveThemePreference(theme string) string {
 	return resolveThemePreferenceWithDetector(theme, detectPreferredTheme)
@@ -39,10 +39,11 @@ func resolveThemePreferenceWithDetector(theme string, detector func() string) st
 
 func normalizeResolvedTheme(theme string) string {
 	switch strings.TrimSpace(strings.ToLower(theme)) {
-	case "dark", "pastel":
-		return "pastel"
-	case "light", "dracula", "tokyo-night":
-		return strings.TrimSpace(strings.ToLower(theme))
+	// pastel, dracula and tokyo-night are older names for the dark theme.
+	case "dark", "pastel", "dracula", "tokyo-night":
+		return "dark"
+	case "light":
+		return "light"
 	default:
 		return ""
 	}

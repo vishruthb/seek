@@ -64,6 +64,7 @@ func slashCommands() []slashCommand {
 	return []slashCommand{
 		{Name: "new", Usage: "/new", Description: "start a new chat", Run: (*model).cmdNew},
 		{Name: "resume", Usage: "/resume [id]", Description: "continue a saved chat", Run: (*model).cmdResume},
+		{Name: "settings", Usage: "/settings", Description: "change and save your defaults", Run: (*model).cmdSettings},
 		{Name: "provider", Usage: "/provider <name> [model]", Description: "switch model provider for this session", Args: providerOptions, Run: (*model).cmdProvider},
 		{Name: "model", Usage: "/model <id>", Description: "switch model for this session", Args: modelOptions, Run: (*model).cmdModel},
 		{Name: "models", Usage: "/models", Description: "list the provider's models, free ones first", Run: (*model).cmdModels},

@@ -290,6 +290,9 @@ func (c Config) resolveModel() modelSettings {
 			if settings.APIKey == "" {
 				settings.APIKey = preset.KeyFromEnv()
 			}
+			if settings.APIKey == "" {
+				settings.APIKey = c.Keys[preset.Name]
+			}
 		}
 		if c.Model != "" {
 			settings.Model = c.Model

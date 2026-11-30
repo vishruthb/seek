@@ -102,6 +102,9 @@ var (
 	flashDelay       = 2 * time.Second
 	updateFlashDelay = 6 * time.Second
 	frameInterval    = 33 * time.Millisecond
+	// rewarmInterval is how long connections sit before a keystroke or a
+	// search reopens them. Idle connections are dropped after 90 seconds.
+	rewarmInterval = 45 * time.Second
 )
 
 type ModelOptions struct {
@@ -184,6 +187,7 @@ type model struct {
 
 	edit            textinput.Model
 	settingsIndex   int
+	warmedAt        time.Time
 	settingsEditing bool
 
 	suggest          suggestState
@@ -203,9 +207,9 @@ type model struct {
 }
 
 func NewModelWithOptions(cfg Config, initialQuery string, searchProvider searchpkg.SearchProvider, llmProvider llmpkg.LLMProvider, options ModelOptions) *model {
-	// Detect the terminal theme now, before Bubble Tea owns stdin, so a later
-	// switch to auto or the /settings Theme hint never queries the terminal.
-	cachedPreferredTheme()
+	// Ask the terminal for its theme now, before Bubble Tea owns stdin. A
+	// fixed theme skips the question and its wait.
+	primeThemeDetection(cfg.Theme)
 	styles := ui.LoadTheme(resolveThemePreference(cfg.Theme))
 	spin := spinner.New()
 	spin.Spinner = spinner.MiniDot
@@ -221,6 +225,7 @@ func NewModelWithOptions(cfg Config, initialQuery string, searchProvider searchp
 		edit:                   newTextInput("", ""),
 		spinner:                spin,
 		llmProvider:            llmProvider,
+		warmedAt:               time.Now(),
 		orchestrator:           NewOrchestrator(searchProvider, llmProvider, cfg.MaxResults, cfg.OutputFormat, projectContext),
 		historyStore:           options.HistoryStore,
 		startupQuery:           strings.TrimSpace(initialQuery),

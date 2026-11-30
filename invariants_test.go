@@ -1019,7 +1019,7 @@ func FuzzSplitCommandLine(f *testing.F) {
 func TestInvariantConfigNormalizeIdempotent(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	checked := 0
-	for _, depth := range []string{"", "basic", "ADVANCED", " advanced ", "x"} {
+	for _, depth := range []string{"", "basic", "ADVANCED", " advanced ", "fast", " Ultra-Fast", "x"} {
 		for _, results := range []int{-1, 0, 1, 5} {
 			for _, backend := range []string{"", "openai", " OpenAI", "x"} {
 				for _, ollamaURL := range []string{"", " ", "http://x"} {

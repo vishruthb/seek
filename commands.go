@@ -15,6 +15,7 @@ import (
 	projectctx "seek/context"
 	historypkg "seek/history"
 	llmpkg "seek/llm"
+	searchpkg "seek/search"
 	"seek/ui"
 )
 
@@ -69,7 +70,7 @@ func slashCommands() []slashCommand {
 		{Name: "model", Usage: "/model <id>", Description: "switch model for this session", Args: modelOptions, Run: (*model).cmdModel},
 		{Name: "models", Usage: "/models", Description: "list the provider's models, free ones first", Run: (*model).cmdModels},
 		{Name: "mode", Usage: "/mode <style>", Description: "set answer style and save it", Args: options("concise", "short and skimmable", "learning", "intuition first, then mechanics", "explanatory", "sections and tradeoffs", "oneliner", "one or two sentences"), Run: (*model).cmdMode},
-		{Name: "depth", Usage: "/depth basic|advanced", Description: "set Tavily search depth", Args: options("basic", "faster search", "advanced", "broader search"), Run: (*model).cmdDepth},
+		{Name: "depth", Usage: "/depth ultra-fast|fast|basic|advanced", Description: "set Tavily search depth", Args: options("ultra-fast", "quickest, least thorough", "fast", "quick search", "basic", "balanced search", "advanced", "broadest and slowest"), Run: (*model).cmdDepth},
 		{Name: "results", Usage: "/results <1-20>", Description: "set how many search results the model reads", Run: (*model).cmdResults},
 		{Name: "context", Usage: "/context [on|off]", Description: "show or toggle project context", Args: options("on", "use the detected stack", "off", "search without the stack"), Run: (*model).cmdContext},
 		{Name: "full", Usage: "/full", Description: "toggle the full-screen reader (ctrl+o)", Run: func(m *model, _ []string) tea.Cmd { return m.toggleFullscreen() }},
@@ -315,12 +316,12 @@ func (m *model) cmdMode(args []string) tea.Cmd {
 }
 
 func (m *model) cmdDepth(args []string) tea.Cmd {
-	if len(args) != 1 || (args[0] != "basic" && args[0] != "advanced") {
+	if len(args) != 1 || searchpkg.NormalizeDepth(args[0]) == "" {
 		return m.usage("depth")
 	}
 	cfg := m.config
-	cfg.SearchDepth = args[0]
-	return m.applySessionConfig(cfg, "Search depth set to "+args[0], nil)
+	cfg.SearchDepth = searchpkg.NormalizeDepth(args[0])
+	return m.applySessionConfig(cfg, "Search depth set to "+cfg.SearchDepth, nil)
 }
 
 func (m *model) cmdResults(args []string) tea.Cmd {

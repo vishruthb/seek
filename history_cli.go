@@ -136,7 +136,7 @@ func sessionStatusMarkdown(cfg Config, providerName, stack string) string {
 		fallbackString(activeModel(cfg), "unknown"),
 		fallbackString(cfg.OutputFormat, "concise"),
 		themeLine,
-		fallbackString(cfg.SearchDepth, "basic"),
+		fallbackString(cfg.SearchDepth, defaultSearchDepth),
 		cfg.MaxResults,
 		fallbackString(stack, "off"),
 	)

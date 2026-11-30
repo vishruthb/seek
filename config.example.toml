@@ -12,8 +12,8 @@ base_url = ""
 # Web search. Without a key, seek answers from the model alone.
 # Get one at https://tavily.com, or set TAVILY_API_KEY.
 tavily_api_key = ""
-# "basic" (1 credit) or "advanced" (2 credits)
-search_depth = "basic"
+# fastest first: "ultra-fast", "fast", "basic" (1 credit each) or "advanced" (2 credits)
+search_depth = "fast"
 max_results = 5
 
 # Answer style: "concise", "learning", "explanatory" or "oneliner"

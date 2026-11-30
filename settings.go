@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	llmpkg "seek/llm"
+	searchpkg "seek/search"
 	"seek/ui"
 )
 
@@ -152,9 +153,9 @@ func settingsList() []setting {
 		{
 			Label:   "Search depth",
 			Kind:    settingChoice,
-			Choices: func(*model) []string { return []string{"basic", "advanced"} },
+			Choices: func(*model) []string { return searchpkg.Depths },
 			Value:   func(m *model) string { return m.config.SearchDepth },
-			Hint:    func(*model) string { return "advanced costs 2 Tavily credits" },
+			Hint:    func(*model) string { return "fastest first; advanced is slowest and costs 2 Tavily credits" },
 			Set: func(m *model, v string) tea.Cmd {
 				cfg := m.config
 				cfg.SearchDepth = v

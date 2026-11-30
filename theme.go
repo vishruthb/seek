@@ -23,17 +23,27 @@ func resolveThemePreference(theme string) string {
 var (
 	detectedThemeOnce sync.Once
 	detectedTheme     string
-	// themeDetector is swapped in tests.
-	themeDetector = detectPreferredTheme
+	// Swapped in tests.
+	themeDetector      = detectPreferredTheme
+	quietThemeDetector = detectPreferredThemeQuietly
 )
 
-// cachedPreferredTheme runs detectPreferredTheme once per process.
-// Detection asks the terminal for its background color and reads the
-// reply from stdin, which blocks once Bubble Tea owns the terminal. Run it
-// before the program starts (NewModelWithOptions primes it) and reuse the
-// answer for every later call, such as the /settings Theme hint.
+// primeThemeDetection runs the full detection, which asks the terminal for
+// its background color and reads the reply from stdin. That blocks once
+// Bubble Tea owns the terminal, so it must run before the program starts,
+// and it only runs when the configured theme needs it.
+func primeThemeDetection(theme string) {
+	switch strings.TrimSpace(strings.ToLower(theme)) {
+	case "", "auto":
+		detectedThemeOnce.Do(func() { detectedTheme = themeDetector() })
+	}
+}
+
+// cachedPreferredTheme is the detected theme, found once per process. If
+// the terminal was not asked at startup it is never asked later: detection
+// then uses only COLORFGBG and the system appearance.
 func cachedPreferredTheme() string {
-	detectedThemeOnce.Do(func() { detectedTheme = themeDetector() })
+	detectedThemeOnce.Do(func() { detectedTheme = quietThemeDetector() })
 	return detectedTheme
 }
 
@@ -78,6 +88,15 @@ func detectPreferredTheme() string {
 			return fallbackResolvedTheme
 		}
 		return "light"
+	}
+	return detectPreferredThemeQuietly()
+}
+
+// detectPreferredThemeQuietly never talks to the terminal, so it is safe
+// while Bubble Tea is running.
+func detectPreferredThemeQuietly() string {
+	if theme := detectThemeFromColorFGBG(os.Getenv("COLORFGBG")); theme != "" {
+		return theme
 	}
 	if runtime.GOOS == "darwin" {
 		if theme := detectThemeFromMacOS(); theme != "" {

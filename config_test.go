@@ -216,3 +216,20 @@ func TestCustomEndpointIgnoresOpenAIKey(t *testing.T) {
 		t.Fatalf("expected SEEK_API_KEY, got %q", got.APIKey)
 	}
 }
+
+func TestNormalizeKeepsEverySearchDepth(t *testing.T) {
+	for input, want := range map[string]string{
+		"":           "fast",
+		"nonsense":   "fast",
+		"Ultra-Fast": "ultra-fast",
+		" fast ":     "fast",
+		"basic":      "basic",
+		"advanced":   "advanced",
+	} {
+		cfg := Config{SearchDepth: input}
+		cfg.normalize()
+		if cfg.SearchDepth != want {
+			t.Fatalf("normalize(%q) = %q, want %q", input, cfg.SearchDepth, want)
+		}
+	}
+}

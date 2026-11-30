@@ -13,6 +13,7 @@ import (
 	"golang.org/x/term"
 
 	"seek/llm"
+	searchpkg "seek/search"
 )
 
 func runSetup() error {
@@ -154,7 +155,7 @@ func runSetupWizard(in io.Reader, out io.Writer, path string) error {
 	if err != nil {
 		return err
 	}
-	cfg.SearchDepth, err = promptChoice(reader, out, "search depth", cfg.SearchDepth, []string{"basic", "advanced"})
+	cfg.SearchDepth, err = promptChoice(reader, out, "search depth", cfg.SearchDepth, searchpkg.Depths)
 	if err != nil {
 		return err
 	}

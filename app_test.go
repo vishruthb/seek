@@ -672,41 +672,55 @@ func TestSettingsPanelFitsTerminal(t *testing.T) {
 	}
 }
 
-// The theme detector queries the terminal and blocks once Bubble Tea owns
-// stdin, so /settings must never call it again after startup.
-func TestSettingsThemeRowDetectsThemeOnlyAtStartup(t *testing.T) {
+// Asking the terminal for its theme blocks once Bubble Tea owns stdin, so
+// it may only happen at startup, and only when the theme is auto.
+func TestSettingsThemeRowNeverQueriesTheTerminal(t *testing.T) {
 	clearProviderEnv(t)
-	calls := 0
-	oldDetector := themeDetector
-	detectedThemeOnce, detectedTheme = sync.Once{}, ""
-	themeDetector = func() string { calls++; return "light" }
-	t.Cleanup(func() {
-		themeDetector = oldDetector
-		detectedThemeOnce, detectedTheme = sync.Once{}, ""
-	})
+	for _, tc := range []struct {
+		theme     string
+		wantAsked int
+		wantQuiet int
+	}{
+		{theme: "dark", wantAsked: 0, wantQuiet: 1},
+		{theme: "auto", wantAsked: 1, wantQuiet: 0},
+	} {
+		t.Run(tc.theme, func(t *testing.T) {
+			asked, quiet := 0, 0
+			oldDetector, oldQuiet := themeDetector, quietThemeDetector
+			detectedThemeOnce, detectedTheme = sync.Once{}, ""
+			themeDetector = func() string { asked++; return "light" }
+			quietThemeDetector = func() string { quiet++; return "light" }
+			t.Cleanup(func() {
+				themeDetector, quietThemeDetector = oldDetector, oldQuiet
+				detectedThemeOnce, detectedTheme = sync.Once{}, ""
+			})
 
-	cfg := DefaultConfig()
-	cfg.Theme = "dark"
-	m := newTestModel(t, cfg, &fakeSearchProvider{}, &fakeLLMProvider{name: "fake/model"}, ModelOptions{HistoryStore: newHistoryStore(t)})
-	if calls != 1 {
-		t.Fatalf("expected one detection at startup, got %d", calls)
-	}
-	drive(m, m.runSlashCommand("/settings"))
-	m.settingsIndex = settingIndex(t, "Theme")
-	for i := 0; i < 5; i++ {
-		if view := stripANSI(m.View()); !strings.Contains(view, "now light") {
-			t.Fatalf("expected the cached theme in the hint, got %q", view)
-		}
-	}
-	// dark -> light -> auto, each applied and redrawn.
-	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyRight}))
-	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyLeft}))
-	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyLeft}))
-	_ = m.View()
-	if m.config.Theme != "auto" || m.styles.Name != "light" {
-		t.Fatalf("expected auto resolving to light, got %q / %q", m.config.Theme, m.styles.Name)
-	}
-	if calls != 1 {
-		t.Fatalf("settings queried the terminal %d more times", calls-1)
+			cfg := DefaultConfig()
+			cfg.Theme = tc.theme
+			m := newTestModel(t, cfg, &fakeSearchProvider{}, &fakeLLMProvider{name: "fake/model"}, ModelOptions{HistoryStore: newHistoryStore(t)})
+			if asked != tc.wantAsked {
+				t.Fatalf("startup asked the terminal %d times, want %d", asked, tc.wantAsked)
+			}
+			drive(m, m.runSlashCommand("/settings"))
+			m.settingsIndex = settingIndex(t, "Theme")
+			for i := 0; i < 5; i++ {
+				if view := stripANSI(m.View()); !strings.Contains(view, "now light") {
+					t.Fatalf("expected the detected theme in the hint, got %q", view)
+				}
+			}
+			// Cycle through every choice, redrawing each time.
+			for i := 0; i < 3; i++ {
+				drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyRight}))
+				_ = m.View()
+			}
+			m.config.Theme = "auto"
+			m.applyThemeStyles()
+			if m.styles.Name != "light" {
+				t.Fatalf("expected auto to resolve to light, got %q", m.styles.Name)
+			}
+			if asked != tc.wantAsked || quiet != tc.wantQuiet {
+				t.Fatalf("asked the terminal %d times (want %d), quiet detection ran %d times (want %d)", asked, tc.wantAsked, quiet, tc.wantQuiet)
+			}
+		})
 	}
 }

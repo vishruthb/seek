@@ -41,14 +41,14 @@ type tavilyErrorResponse struct {
 }
 
 func NewTavily(apiKey, depth string, maxResults int) (*Tavily, error) {
-	switch strings.TrimSpace(strings.ToLower(depth)) {
-	case "", "basic":
-		depth = "basic"
-	case "advanced":
-		depth = "advanced"
-	default:
-		return nil, fmt.Errorf("invalid search_depth %q (use \"basic\" or \"advanced\")", depth)
+	if strings.TrimSpace(depth) == "" {
+		depth = DefaultDepth
 	}
+	normalized := NormalizeDepth(depth)
+	if normalized == "" {
+		return nil, fmt.Errorf("invalid search_depth %q (use %s)", depth, DepthList())
+	}
+	depth = normalized
 
 	if maxResults <= 0 {
 		maxResults = 5

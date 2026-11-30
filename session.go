@@ -95,11 +95,23 @@ func (m *model) startTurn(turn Turn, replace bool) tea.Cmd {
 	return tea.Batch(m.startSearch(), m.spinner.Tick, m.commitInline())
 }
 
+// rewarm reopens the search and model connections in the background when
+// they have likely gone idle, so a question asked after a pause skips DNS,
+// TCP and TLS setup. It sends no query and spends no tokens.
+func (m *model) rewarm() {
+	if m.orchestrator == nil || time.Since(m.warmedAt) < rewarmInterval {
+		return
+	}
+	m.warmedAt = time.Now()
+	preconnect(m.orchestrator.searchProvider, m.llmProvider)
+}
+
 func (m *model) startSearch() tea.Cmd {
 	idx := m.currentTurn()
 	if idx < 0 || m.requestCtx == nil || m.orchestrator == nil {
 		return nil
 	}
+	m.rewarm()
 	m.searchAt = time.Now()
 	m.answerAt = time.Time{}
 	query := strings.TrimSpace(m.turns[idx].SearchQuery)

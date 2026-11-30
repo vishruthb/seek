@@ -90,3 +90,21 @@ func TestCheckTavilyResponseParsesRetryAfter(t *testing.T) {
 		t.Fatalf("unexpected API error: %#v", apiErr)
 	}
 }
+
+func TestNewTavilyDepths(t *testing.T) {
+	for input, want := range map[string]string{
+		"":             DefaultDepth,
+		"fast":         "fast",
+		" Ultra-Fast ": "ultra-fast",
+		"basic":        "basic",
+		"ADVANCED":     "advanced",
+	} {
+		tavily, err := NewTavily("key", input, 5)
+		if err != nil || tavily.depth != want {
+			t.Fatalf("NewTavily depth %q: got %v, err %v; want %q", input, tavily, err, want)
+		}
+	}
+	if _, err := NewTavily("key", "turbo", 5); err == nil || !strings.Contains(err.Error(), "ultra-fast, fast, basic or advanced") {
+		t.Fatalf("expected an error listing the depths, got %v", err)
+	}
+}

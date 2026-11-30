@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	defaultSearchDepth  = "basic"
+	defaultSearchDepth  = search.DefaultDepth
 	defaultMaxResults   = 5
 	defaultOllamaURL    = "http://localhost:11434"
 	defaultOllamaModel  = "llama3.1:8b"
@@ -201,8 +201,8 @@ func (c *Config) normalize() {
 		c.Keys = nil
 	}
 
-	if strings.TrimSpace(strings.ToLower(c.SearchDepth)) == "advanced" {
-		c.SearchDepth = "advanced"
+	if depth := search.NormalizeDepth(c.SearchDepth); depth != "" {
+		c.SearchDepth = depth
 	} else {
 		c.SearchDepth = defaultSearchDepth
 	}

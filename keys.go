@@ -21,6 +21,7 @@ func (m *model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	switch m.focus {
 	case focusInput:
+		m.rewarm()
 		return m.handleInputKey(msg)
 	case focusFind:
 		return m.handleFindKey(msg)

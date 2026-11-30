@@ -67,7 +67,7 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&inlineFlag, "inline", false, "answer inline; finished answers stay in your scrollback")
 	fs.BoolVar(&fullscreenFlag, "fullscreen", false, "use the full-screen reader")
 	fs.StringVar(&backendOverride, "backend", "", "legacy: use the ollama_* or openai_* config keys (ollama or openai)")
-	fs.StringVar(&depthOverride, "depth", "", "override Tavily search depth (basic or advanced)")
+	fs.StringVar(&depthOverride, "depth", "", "override Tavily search depth ("+searchpkg.DepthList()+")")
 	fs.StringVar(&formatOverride, "format", "", "override the response format (concise, learning, explanatory, oneliner)")
 	fs.IntVar(&resultsOverride, "results", 0, "override Tavily max search results")
 	fs.StringVar(&historyQuery, "history", "", "search local history and print matching entries")
@@ -409,10 +409,8 @@ func validateFlagOverrides(backend, depth, format string) error {
 		}
 	}
 	if value := strings.TrimSpace(strings.ToLower(depth)); value != "" {
-		switch value {
-		case "basic", "advanced":
-		default:
-			return fmt.Errorf("unknown depth %q (use \"basic\" or \"advanced\")", depth)
+		if searchpkg.NormalizeDepth(value) == "" {
+			return fmt.Errorf("unknown depth %q (use %s)", depth, searchpkg.DepthList())
 		}
 	}
 	if value := strings.TrimSpace(strings.ToLower(format)); value != "" {

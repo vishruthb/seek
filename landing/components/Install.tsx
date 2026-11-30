@@ -13,7 +13,7 @@ export default function Install() {
       aria-labelledby="install-heading"
       className="relative overflow-clip px-4 py-24 sm:px-6 lg:py-32"
     >
-      <Artwork art={art.install} className="object-[62%_50%] md:object-[50%_30%]" />
+      <Artwork art={art.install} className="object-[62%_50%] md:object-center" />
       <div className="relative mx-auto max-w-6xl rounded-card border border-hairline bg-canvas p-4 sm:p-6 md:p-10">
         <h2 id="install-heading" className="text-display-md text-ink">
           {install.heading}

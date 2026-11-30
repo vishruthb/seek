@@ -13,7 +13,7 @@ export default function Pipe() {
       aria-labelledby="pipe-heading"
       className="relative overflow-clip px-4 py-24 sm:px-6 lg:py-32"
     >
-      <Artwork art={art.pipe} className="object-[34%_50%] md:object-[50%_62%]" />
+      <Artwork art={art.pipe} className="object-[34%_50%] md:object-center" />
       {/* As wide as the window from sm up, so the plate lines up with it. */}
       <div className="relative mx-auto flex w-full flex-col items-start sm:w-max">
         <div className="max-w-md rounded-card border border-hairline bg-canvas p-6">

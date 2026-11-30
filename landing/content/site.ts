@@ -52,7 +52,8 @@ export const hero = {
 };
 
 // Prints by Utagawa Hiroshige (public domain, images CC0 from the Art
-// Institute of Chicago), used as backgrounds. `src` is relative to public/.
+// Institute of Chicago), repainted as brush strokes by scripts/paint.py
+// and used as backgrounds. `src` is relative to public/.
 export type Artwork = {
   src: string;
   width: number;
@@ -60,9 +61,9 @@ export type Artwork = {
 };
 
 export const art = {
-  hero: { src: "/art/mishima.webp", width: 1567, height: 972 },
-  pipe: { src: "/art/mitsuke.webp", width: 1585, height: 1158 },
-  install: { src: "/art/hamamatsu.webp", width: 1585, height: 1155 },
+  hero: { src: "/art/mishima.jpg", width: 1600, height: 993 },
+  pipe: { src: "/art/mitsuke.jpg", width: 2400, height: 1351 },
+  install: { src: "/art/hamamatsu.jpg", width: 2400, height: 1351 },
 } satisfies Record<string, Artwork>;
 
 // Terminal windows. Every line is taken from a real seek session
@@ -381,5 +382,5 @@ export const footer = {
     { label: "MIT license", href: links.license },
     { label: "GitHub", href: links.github },
   ] satisfies Link[],
-  credit: "Prints by Utagawa Hiroshige, Art Institute of Chicago (CC0)",
+  credit: "Paintings after prints by Utagawa Hiroshige, Art Institute of Chicago (CC0)",
 };

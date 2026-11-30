@@ -118,19 +118,6 @@ body {
   color: var(--color-canvas);
 }
 
-/* Artwork recedes behind the windows: a light blur keeps the brushwork
-   visible without competing with terminal text, and a wash in the page
-   color lowers its contrast (darker in dark mode, lighter in light mode).
-   The small scale hides the blur's soft edge. */
-.art-plate {
-  filter: blur(1.5px) saturate(0.88);
-  transform: scale(1.02);
-}
-
-.art-wash {
-  background-color: color-mix(in srgb, var(--color-canvas) 28%, transparent);
-}
-
 /* Hero session: parts the animation has not reached yet. With reduced
    motion (or without JavaScript, see LiveSession) the final state shows. */
 .live-pending {

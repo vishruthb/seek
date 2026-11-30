@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -668,5 +669,44 @@ func TestSettingsPanelFitsTerminal(t *testing.T) {
 			m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
 			assertViewFits(t, m.View(), m.width, m.height)
 		}
+	}
+}
+
+// The theme detector queries the terminal and blocks once Bubble Tea owns
+// stdin, so /settings must never call it again after startup.
+func TestSettingsThemeRowDetectsThemeOnlyAtStartup(t *testing.T) {
+	clearProviderEnv(t)
+	calls := 0
+	oldDetector := themeDetector
+	detectedThemeOnce, detectedTheme = sync.Once{}, ""
+	themeDetector = func() string { calls++; return "light" }
+	t.Cleanup(func() {
+		themeDetector = oldDetector
+		detectedThemeOnce, detectedTheme = sync.Once{}, ""
+	})
+
+	cfg := DefaultConfig()
+	cfg.Theme = "dark"
+	m := newTestModel(t, cfg, &fakeSearchProvider{}, &fakeLLMProvider{name: "fake/model"}, ModelOptions{HistoryStore: newHistoryStore(t)})
+	if calls != 1 {
+		t.Fatalf("expected one detection at startup, got %d", calls)
+	}
+	drive(m, m.runSlashCommand("/settings"))
+	m.settingsIndex = settingIndex(t, "Theme")
+	for i := 0; i < 5; i++ {
+		if view := stripANSI(m.View()); !strings.Contains(view, "now light") {
+			t.Fatalf("expected the cached theme in the hint, got %q", view)
+		}
+	}
+	// dark -> light -> auto, each applied and redrawn.
+	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyRight}))
+	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyLeft}))
+	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyLeft}))
+	_ = m.View()
+	if m.config.Theme != "auto" || m.styles.Name != "light" {
+		t.Fatalf("expected auto resolving to light, got %q / %q", m.config.Theme, m.styles.Name)
+	}
+	if calls != 1 {
+		t.Fatalf("settings queried the terminal %d more times", calls-1)
 	}
 }

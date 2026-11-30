@@ -203,6 +203,9 @@ type model struct {
 }
 
 func NewModelWithOptions(cfg Config, initialQuery string, searchProvider searchpkg.SearchProvider, llmProvider llmpkg.LLMProvider, options ModelOptions) *model {
+	// Detect the terminal theme now, before Bubble Tea owns stdin, so a later
+	// switch to auto or the /settings Theme hint never queries the terminal.
+	cachedPreferredTheme()
 	styles := ui.LoadTheme(resolveThemePreference(cfg.Theme))
 	spin := spinner.New()
 	spin.Spinner = spinner.MiniDot

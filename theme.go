@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/muesli/termenv"
@@ -16,7 +17,24 @@ import (
 const fallbackResolvedTheme = "dark"
 
 func resolveThemePreference(theme string) string {
-	return resolveThemePreferenceWithDetector(theme, detectPreferredTheme)
+	return resolveThemePreferenceWithDetector(theme, cachedPreferredTheme)
+}
+
+var (
+	detectedThemeOnce sync.Once
+	detectedTheme     string
+	// themeDetector is swapped in tests.
+	themeDetector = detectPreferredTheme
+)
+
+// cachedPreferredTheme runs detectPreferredTheme once per process.
+// Detection asks the terminal for its background color and reads the
+// reply from stdin, which blocks once Bubble Tea owns the terminal. Run it
+// before the program starts (NewModelWithOptions primes it) and reuse the
+// answer for every later call, such as the /settings Theme hint.
+func cachedPreferredTheme() string {
+	detectedThemeOnce.Do(func() { detectedTheme = themeDetector() })
+	return detectedTheme
 }
 
 func resolveThemePreferenceWithDetector(theme string, detector func() string) string {

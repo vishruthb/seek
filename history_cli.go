@@ -41,7 +41,7 @@ func contextSummaryMarkdown(current, detected *projectctx.ProjectContext) string
 		return "## Project context\n\nNo project context detected in the current working directory."
 	}
 	if current == nil && detected != nil {
-		return "## Project context\n\nContext is currently disabled for this session.\n\n" + projectContextDetails("Detected", detected)
+		return "## Project context\n\nContext is off for this session.\n\n" + projectContextDetails("Detected", detected)
 	}
 	return "## Project context\n\n" + projectContextDetails("Active", current)
 }
@@ -109,7 +109,7 @@ func historyRecordsMarkdown(title string, records []historypkg.SearchRecord) str
 		fmt.Fprintf(&b, "- `%d` · %s · %s\n", record.ID, when, stack)
 		fmt.Fprintf(&b, "  %s\n", record.Query)
 	}
-	b.WriteString("\nUse `seek --resume <id>` to resume the full thread, or `seek --open <id>` to view one saved result.\n")
+	b.WriteString("\nUse `seek --resume <id>` to continue a saved chat, or `seek --open <id>` to view one result.\n")
 	return b.String()
 }
 
@@ -130,7 +130,7 @@ func historyStatsMarkdown(stats *historypkg.HistoryStats) string {
 func sessionStatusMarkdown(cfg Config, providerName, stack string) string {
 	themeLine := themeStatusLine(cfg.Theme)
 	return fmt.Sprintf(
-		"## Session\n\n- Provider: %s\n- Endpoint: %s\n- Model: %s\n- Mode: %s\n- Theme: %s\n- Search depth: %s\n- Max results: %d\n- Project context: %s\n",
+		"## Session\n\n- Provider: %s\n- Endpoint: %s\n- Model: %s\n- Answer style: %s\n- Theme: %s\n- Search depth: %s\n- Max results: %d\n- Project context: %s\n",
 		fallbackString(cfg.resolveModel().Provider, "unknown"),
 		fallbackString(providerName, "unknown"),
 		fallbackString(activeModel(cfg), "unknown"),

@@ -384,7 +384,7 @@ func TestContextCommandShowsAndToggles(t *testing.T) {
 		t.Fatalf("expected context overlay, got %q", m.overlay)
 	}
 	m.runSlashCommand("/context off")
-	if m.projectContext != nil || m.orchestrator.projectContext != nil || !strings.Contains(strings.ToLower(m.overlay), "disabled") {
+	if m.projectContext != nil || m.orchestrator.projectContext != nil || !strings.Contains(m.overlay, "Context is off") {
 		t.Fatalf("expected context off, got %q", m.overlay)
 	}
 	m.runSlashCommand("/context on")
@@ -500,7 +500,7 @@ func TestReleaseNoticeFlashes(t *testing.T) {
 func TestShowCommandRendersSession(t *testing.T) {
 	m := newTestModel(t, DefaultConfig(), &fakeSearchProvider{}, &fakeLLMProvider{name: "fake/model"}, ModelOptions{ProjectContext: &projectctx.ProjectContext{Language: "go", Framework: "chi"}})
 	m.runSlashCommand("/show")
-	if !strings.Contains(m.overlay, "Mode: concise") || !strings.Contains(m.overlay, "Project context: go/chi") {
+	if !strings.Contains(m.overlay, "Answer style: concise") || !strings.Contains(m.overlay, "Project context: go/chi") {
 		t.Fatalf("expected session details, got %q", m.overlay)
 	}
 }

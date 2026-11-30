@@ -68,7 +68,7 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&fullscreenFlag, "fullscreen", false, "use the full-screen reader")
 	fs.StringVar(&backendOverride, "backend", "", "legacy: use the ollama_* or openai_* config keys (ollama or openai)")
 	fs.StringVar(&depthOverride, "depth", "", "override Tavily search depth ("+searchpkg.DepthList()+")")
-	fs.StringVar(&formatOverride, "format", "", "override the response format (concise, learning, explanatory, oneliner)")
+	fs.StringVar(&formatOverride, "format", "", "override the answer style (concise, learning, explanatory, oneliner)")
 	fs.IntVar(&resultsOverride, "results", 0, "override Tavily max search results")
 	fs.StringVar(&historyQuery, "history", "", "search local history and print matching entries")
 	fs.StringVar(&projectFilter, "project", "", "filter history commands to a project directory")
@@ -207,7 +207,7 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprint(stdout, historyRecordsTable(records))
 		if len(records) > 0 {
-			fmt.Fprint(stdout, "\nUse: seek --resume <id>  to continue a saved thread, or seek --open <id> to view one result\n")
+			fmt.Fprint(stdout, "\nUse: seek --resume <id>  to continue a saved chat, or seek --open <id> to view one result\n")
 		}
 		return 0
 	}
@@ -221,7 +221,7 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprint(stdout, historyRecordsTable(records))
 		if len(records) > 0 {
-			fmt.Fprint(stdout, "\nUse: seek --resume <id>  to continue a saved thread, or seek --open <id> to view one result\n")
+			fmt.Fprint(stdout, "\nUse: seek --resume <id>  to continue a saved chat, or seek --open <id> to view one result\n")
 		}
 		return 0
 	}

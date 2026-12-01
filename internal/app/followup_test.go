@@ -144,3 +144,85 @@ func TestModelAndProviderCommandsSaveTheChoice(t *testing.T) {
 		t.Fatalf("expected the session's provider saved with its model, got provider=%q model=%q", cfg.Provider, cfg.Model)
 	}
 }
+
+func TestLeansOnContext(t *testing.T) {
+	for question, want := range map[string]bool{
+		"what about python?":                      true,
+		"and in rust":                             true,
+		"why?":                                    true,
+		"in go":                                   true,
+		"is it thread safe":                       true,
+		"how does that work":                      true,
+		"what are its limitations":                true,
+		"does this work on windows":               true,
+		"how do i do it in python":                true,
+		"vs tokio":                                true,
+		"what is a transformer":                   false,
+		"a library that parses json in go":        false,
+		"how do i read a file line by line in go": false,
+		"explain the raft consensus algorithm in distributed systems with examples": false,
+		"explain @[main.go]":                false,
+		"what is https://example.com about": false,
+		"":                                  false,
+	} {
+		if got := leansOnContext(question); got != want {
+			t.Errorf("leansOnContext(%q) = %v, want %v", question, got, want)
+		}
+	}
+}
+
+func TestContextualSearchQueryCapsTheCarriedQuery(t *testing.T) {
+	long := strings.Repeat("word ", 40)
+	got := contextualSearchQuery(Turn{SearchQuery: long}, "and this")
+	if n := len(strings.Fields(got)); n != maxCarriedWords+2 {
+		t.Fatalf("expected %d words, got %d: %q", maxCarriedWords+2, n, got)
+	}
+	if got := contextualSearchQuery(Turn{Query: "rust async"}, "why"); got != "rust async why" {
+		t.Fatalf("falls back to the previous question, got %q", got)
+	}
+}
+
+func TestFollowUpSearchCarriesThePreviousTopic(t *testing.T) {
+	search := &fakeSearchProvider{}
+	llm := &fakeLLMProvider{name: "fake/model", responses: map[string]string{
+		"rust async runtimes":                     "tokio and smol [1]",
+		"which is fastest?":                       "it depends",
+		"is it thread safe":                       "yes",
+		"how do i read a file line by line in go": "use bufio",
+	}}
+	m := newTestModel(t, DefaultConfig(), search, llm, ModelOptions{})
+	ask(t, m, "rust async runtimes")
+	ask(t, m, "which is fastest?")
+	ask(t, m, "is it thread safe")
+	ask(t, m, "how do i read a file line by line in go")
+	want := []string{
+		"rust async runtimes",
+		"rust async runtimes which is fastest?",
+		"rust async runtimes which is fastest? is it thread safe",
+		"how do i read a file line by line in go",
+	}
+	if len(search.calls) != len(want) {
+		t.Fatalf("expected %d searches, got %#v", len(want), search.calls)
+	}
+	for i, call := range search.calls {
+		if call.Query != want[i] {
+			t.Errorf("search %d: got %q, want %q", i, call.Query, want[i])
+		}
+	}
+	// The model still gets the question as typed.
+	if got := extractQuestion(llm.calls[2][len(llm.calls[2])-1].Content); got != "is it thread safe" {
+		t.Fatalf("the model should see the question as typed, got %q", got)
+	}
+
+	// /retry of a follow-up searches with the topic again.
+	drive(m, m.retryLastTurn())
+	if got := search.calls[len(search.calls)-1].Query; got != want[3] {
+		t.Fatalf("retry of a standalone question should search it alone, got %q", got)
+	}
+	llm.responses["why"] = "because"
+	ask(t, m, "why")
+	drive(m, m.retryLastTurn())
+	if got := search.calls[len(search.calls)-1].Query; got != "how do i read a file line by line in go why" {
+		t.Fatalf("retry of a follow-up should carry the topic, got %q", got)
+	}
+}

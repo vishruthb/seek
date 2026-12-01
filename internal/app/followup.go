@@ -72,6 +72,66 @@ func isNumber(word string) bool {
 	return word != ""
 }
 
+// A follow-up such as "what about python?" or "is it thread safe" names
+// little of its own topic, so searching it alone finds nothing useful. It is
+// searched together with the question before it.
+
+var (
+	// connectiveRE matches openings that continue the last question.
+	connectiveRE = regexp.MustCompile(`^(and|also|but|so|then|or|plus|what about|how about|what if|same|versus|vs\.?|compared to|instead)\b`)
+	// backReferences are words that point at something said before.
+	backReferences = wordSet(`it its it's they them their these those this that he him his she her`)
+)
+
+const (
+	maxContextualWords = 10
+	// maxCarriedWords caps how much of the previous query rides along, so a
+	// long chain of follow-ups does not grow the query without end.
+	maxCarriedWords = 16
+)
+
+// leansOnContext reports whether question needs the previous question to be
+// searched: it opens with a connective ("and in rust?"), is a few words
+// ("why?", "in python"), or refers back ("is it thread safe") while naming
+// at most two topic words of its own.
+func leansOnContext(question string) bool {
+	question = strings.ToLower(strings.TrimSpace(question))
+	if question == "" || strings.Contains(question, "@[") || strings.Contains(question, "://") {
+		return false
+	}
+	words := wordRE.FindAllString(question, -1)
+	switch {
+	case len(words) == 0:
+		return false
+	case connectiveRE.MatchString(question), len(words) <= 3:
+		return true
+	case len(words) > maxContextualWords:
+		return false
+	}
+	for _, word := range words {
+		if backReferences[word] {
+			return len(contentWords(question)) <= 2
+		}
+	}
+	return false
+}
+
+// contextualSearchQuery is the search query for a follow-up: the previous
+// turn's query, capped, then the follow-up.
+func contextualSearchQuery(previous Turn, query string) string {
+	carried := strings.TrimSpace(previous.SearchQuery)
+	if carried == "" {
+		carried = strings.TrimSpace(previous.Query)
+	}
+	if words := strings.Fields(carried); len(words) > maxCarriedWords {
+		carried = strings.Join(words[:maxCarriedWords], " ")
+	}
+	if carried == "" {
+		return query
+	}
+	return carried + " " + query
+}
+
 // reusableTurn returns the turn whose sources a follow-up can reuse: the
 // previous one, if it was answered and its search results are still in
 // memory. A chat reopened from history has none, so it searches.

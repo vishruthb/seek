@@ -80,6 +80,9 @@ func (m *model) startTurn(turn Turn, replace bool) tea.Cmd {
 			turn.results, turn.reused = previous.results, true
 		}
 	}
+	if previous, ok := m.turnBefore(replace); ok && !turn.reused && turn.PipedInput == nil && len(turn.AttachedFiles) == 0 && leansOnContext(turn.Query) {
+		turn.SearchQuery = contextualSearchQuery(previous, turn.SearchQuery)
+	}
 	m.requestID++
 	m.requestCtx, m.cancel = context.WithCancel(context.Background())
 	if replace && len(m.turns) > 0 {
@@ -101,6 +104,19 @@ func (m *model) startTurn(turn Turn, replace bool) tea.Cmd {
 	}
 	m.refreshReader(true)
 	return tea.Batch(m.startSearch(), m.spinner.Tick, m.commitInline())
+}
+
+// turnBefore is the answered turn a new turn follows: the last one, or the
+// one before it when the last is being replaced.
+func (m *model) turnBefore(replace bool) (Turn, bool) {
+	idx := len(m.turns) - 1
+	if replace {
+		idx--
+	}
+	if idx < 0 || strings.TrimSpace(m.turns[idx].Response) == "" {
+		return Turn{}, false
+	}
+	return m.turns[idx], true
 }
 
 // rewarm reopens the search and model connections in the background when

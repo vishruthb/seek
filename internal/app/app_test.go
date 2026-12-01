@@ -125,7 +125,7 @@ func ask(t *testing.T, m *model, query string) string {
 func TestQueryLifecycleKeepsSourcesSeparateAndCarriesHistory(t *testing.T) {
 	search := &fakeSearchProvider{results: map[string][]searchpkg.SearchResult{
 		"what is a transformer":      {{Title: "Attention Is All You Need", URL: "https://example.com/paper", Content: "Transformers use self-attention.", Score: 0.9}},
-		"what about attention heads": {{Title: "Attention Heads", URL: "https://example.com/heads", Content: "Heads attend.", Score: 0.8}},
+		"what is a transformer what about attention heads": {{Title: "Attention Heads", URL: "https://example.com/heads", Content: "Heads attend.", Score: 0.8}},
 	}}
 	llm := &fakeLLMProvider{name: "fake/model", responses: map[string]string{
 		"what is a transformer":      "A transformer is a sequence model built around self-attention [1].\n\n## Sources\n- https://example.com/paper",

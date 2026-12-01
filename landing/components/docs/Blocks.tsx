@@ -32,7 +32,7 @@ export default function Blocks({ blocks }: { blocks: DocBlock[] }) {
           case "code":
             return (
               <div key={index} className="mt-4">
-                <CodeBlock code={block.code} />
+                <CodeBlock code={block.code} copy={block.copy} />
               </div>
             );
           case "list":

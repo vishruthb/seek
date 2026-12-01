@@ -1,4 +1,8 @@
-# Seek
+```text
+▀▀▀▀▀▀   ▄▄▄  ▄▄   ▄▄  █  ▄
+██████  ▀▄▄  █▄▄█ █▄▄█ █▄▀
+██████  ▄▄▄▀ ▀▄▄▄ ▀▄▄▄ █ ▀▄
+```
 
 Search the web without leaving your terminal.
 

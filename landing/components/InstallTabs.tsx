@@ -86,7 +86,7 @@ export default function InstallTabs({ tabs, label }: InstallTabsProps) {
             aria-hidden="true"
             className="invisible col-start-1 row-start-1 self-start"
           >
-            <CodeBlock code={tab.code} />
+            <CodeBlock code={tab.code} copy={tab.copy} />
           </div>
         ))}
         <div
@@ -95,7 +95,7 @@ export default function InstallTabs({ tabs, label }: InstallTabsProps) {
           aria-labelledby={`${baseId}-tab-${active.id}`}
           className="col-start-1 row-start-1 self-start"
         >
-          <CodeBlock code={active.code} height={heights[activeIndex] || undefined} />
+          <CodeBlock code={active.code} copy={active.copy} height={heights[activeIndex] || undefined} />
         </div>
       </div>
     </div>

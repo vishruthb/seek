@@ -478,6 +478,21 @@ export type InstallTab = {
   id: string;
   label: string;
   code: string;
+  // Copied in place of `code`. See CodeBlock.
+  copy?: string;
+};
+
+// Building from source is three steps. They are shown one per line and
+// copied as one command joined with &&, so a single paste runs them all.
+const sourceSteps = [
+  "git clone https://github.com/vishruthb/seek.git",
+  "cd seek",
+  "go build -o ~/.local/bin/seek ./cmd/seek",
+];
+
+export const sourceBuild = {
+  code: sourceSteps.join("\n"),
+  copy: sourceSteps.join(" && "),
 };
 
 export type InstallStep = {
@@ -491,11 +506,7 @@ export const install = {
   tabsLabel: "Install method",
   tabs: [
     { id: "shell", label: "Shell script", code: installCommand },
-    {
-      id: "source",
-      label: "Build from source",
-      code: "git clone https://github.com/vishruthb/seek.git\ncd seek\ngo build -o ~/.local/bin/seek ./cmd/seek",
-    },
+    { id: "source", label: "Build from source", ...sourceBuild },
   ] satisfies InstallTab[],
   steps: [
     {

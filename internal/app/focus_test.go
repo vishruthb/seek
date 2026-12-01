@@ -165,3 +165,30 @@ func TestFullscreenScrollKeysLeaveTheInputAlone(t *testing.T) {
 type errTest string
 
 func (e errTest) Error() string { return string(e) }
+
+func TestEmptyInputSaysHowToBrowseTheAnswer(t *testing.T) {
+	llm := &fakeLLMProvider{name: "fake/model", responses: map[string]string{"q": "answer"}}
+	m := fullscreenModel(t, llm, nil)
+	if view := stripANSI(m.View()); !strings.Contains(view, "Ask anything") {
+		t.Fatalf("a fresh session should invite a question:\n%s", view)
+	}
+	ask(t, m, "q")
+	if view := stripANSI(m.View()); !strings.Contains(view, "esc to browse the answer") {
+		t.Fatalf("after an answer the empty input should say esc browses it:\n%s", view)
+	}
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.focus != focusReader {
+		t.Fatalf("esc should do what the input says")
+	}
+
+	inline := newTestModel(t, DefaultConfig(), &fakeSearchProvider{}, llm, ModelOptions{})
+	inline.Init()
+	ask(t, inline, "q")
+	if view := stripANSI(inline.View()); !strings.Contains(view, "ctrl+o to browse full screen") {
+		t.Fatalf("inline, the empty input should point at full screen:\n%s", view)
+	}
+	startStreaming(t, inline, "q2")
+	if view := stripANSI(inline.View()); !strings.Contains(view, "Ask next") {
+		t.Fatalf("while answering, the input should say a question goes next:\n%s", view)
+	}
+}

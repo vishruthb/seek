@@ -172,6 +172,7 @@ func (m *model) footerLines(width int) []string {
 	}
 	switch m.focus {
 	case focusInput:
+		m.input.Placeholder = m.inputPlaceholder()
 		lines = append(lines, m.input.View())
 	case focusFind:
 		lines = append(lines, m.find.View())
@@ -207,9 +208,9 @@ func (m *model) statusLine(width int) string {
 	}
 	if m.focus == focusInput && !m.busy() && len(m.turns) > 0 && m.flashText == "" {
 		if m.fullscreen {
-			right = "↑↓ scroll  esc reader"
+			right = "↑↓ scroll  esc browse"
 			if len(m.turns[m.currentTurn()].Sources) > 0 {
-				right = "↑↓ scroll  tab sources  esc reader"
+				right = "↑↓ scroll  tab sources  esc browse"
 			}
 		} else {
 			right = "ctrl+o full screen  " + right
@@ -243,6 +244,20 @@ func (m *model) phaseLabel() string {
 		}
 		return "Writing  " + hint
 	}
+}
+
+// inputPlaceholder says what the empty input does next, so the way to
+// browse an answer is in view where the cursor is.
+func (m *model) inputPlaceholder() string {
+	switch {
+	case len(m.turns) == 0:
+		return "Ask anything"
+	case m.busy():
+		return "Ask next. It goes when this answer finishes"
+	case m.fullscreen:
+		return "Ask a follow-up, or esc to browse the answer"
+	}
+	return "Ask a follow-up, or ctrl+o to browse full screen"
 }
 
 func (m *model) idleHint() string {

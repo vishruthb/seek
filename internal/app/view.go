@@ -130,15 +130,15 @@ func (m *model) fullscreenView() string {
 func (m *model) busyWithoutSources() bool { return m.phase == phaseSearching }
 
 func (m *model) headerLine(width int) string {
-	left := " " + m.styles.Accent.Bold(true).Render("seek") + "  " + m.styles.Muted.Render(m.llmProvider.Name())
+	left := " " + m.styles.Accent.Render(ui.Seal) + " " + m.styles.Bold.Render("seek") + "  " + m.styles.Muted.Render(m.llmProvider.Name())
 	right := m.styles.Muted.Render(projectStackLabel(m.projectContext)) + " "
 	return joinEnds(left, right, width)
 }
 
 func (m *model) emptyState(width, height int) []string {
-	lines := ui.Logo(width - 2)
+	lines := m.styles.Mark(width - 2)
 	for i, line := range lines {
-		lines[i] = " " + m.styles.Accent.Render(line)
+		lines[i] = " " + line
 	}
 	lines = append(lines, "", " "+m.styles.Muted.Render("/ for commands, @[file] to attach a file"))
 	pad := max(0, height-len(lines)-1)

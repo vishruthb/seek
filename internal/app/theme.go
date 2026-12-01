@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/muesli/termenv"
+	"github.com/charmbracelet/lipgloss"
 )
 
 const fallbackResolvedTheme = "dark"
@@ -77,19 +77,29 @@ func normalizeResolvedTheme(theme string) string {
 	}
 }
 
-// detectPreferredTheme checks COLORFGBG, which costs nothing, then asks the
-// terminal for its background color, then (on macOS) the system appearance.
+// detectPreferredTheme checks COLORFGBG, which costs nothing, then the
+// terminal's background color, then (on macOS) the system appearance.
+//
+// It does not ask the terminal itself. Bubble Tea asks once, when the
+// program loads, and Lip Gloss keeps the answer, so reading it here is
+// free. Asking a second time cost a round trip on every start, and on a
+// terminal that never replies it added a wait of five seconds.
 func detectPreferredTheme() string {
 	if theme := detectThemeFromColorFGBG(os.Getenv("COLORFGBG")); theme != "" {
 		return theme
 	}
-	if background := termenv.BackgroundColor(); background != nil {
-		if termenv.HasDarkBackground() {
+	if stdoutIsTerminal() {
+		if lipgloss.HasDarkBackground() {
 			return fallbackResolvedTheme
 		}
 		return "light"
 	}
 	return detectPreferredThemeQuietly()
+}
+
+func stdoutIsTerminal() bool {
+	info, err := os.Stdout.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
 // detectPreferredThemeQuietly never talks to the terminal, so it is safe

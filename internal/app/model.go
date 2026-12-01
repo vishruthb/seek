@@ -213,7 +213,7 @@ func NewModelWithOptions(cfg Config, initialQuery string, searchProvider searchp
 	primeThemeDetection(cfg.Theme)
 	styles := ui.LoadTheme(resolveThemePreference(cfg.Theme))
 	spin := spinner.New()
-	spin.Spinner = spinner.MiniDot
+	spin.Spinner = spinner.Spinner{Frames: ui.SealFrames, FPS: time.Second / 8}
 
 	projectContext := cloneProjectContext(options.ProjectContext)
 	m := &model{

@@ -11,7 +11,8 @@ import (
 // washi paper, shu vermilion, ai (Prussian) blue, kihada ochre, seiji
 // celadon and beni red. The colors are foregrounds only; seek never paints
 // the background, so it sits on whatever terminal theme you use. The
-// website uses the same values.
+// website uses the same values, the same square seal and the same rule:
+// shu is for the seal, the prompt and the selection, nothing else.
 type Palette struct {
 	Text      string
 	Muted     string
@@ -135,19 +136,74 @@ func (s Styles) Rule(width int) string {
 	return s.Faint.Render(strings.Repeat("─", width))
 }
 
-const logo = "" +
-	"███████╗███████╗███████╗██╗  ██╗\n" +
-	"██╔════╝██╔════╝██╔════╝██║ ██╔╝\n" +
-	"███████╗█████╗  █████╗  █████╔╝ \n" +
-	"╚════██║██╔══╝  ██╔══╝  ██╔═██╗ \n" +
-	"███████║███████╗███████╗██║  ██╗\n" +
-	"╚══════╝╚══════╝╚══════╝╚═╝  ╚═╝"
+// Seal is seek's mark: a square, drawn in shu like the seal on a woodblock
+// print. The website's wordmark is the same square.
+const Seal = "■"
 
-// Logo returns the wordmark if it fits in width, else the plain name.
-func Logo(width int) []string {
-	lines := strings.Split(logo, "\n")
-	if ansi.StringWidth(lines[0]) > width {
-		return []string{"seek"}
+// SealFrames is the spinner: the seal's four quarters in turn.
+var SealFrames = []string{"▖", "▘", "▝", "▗"}
+
+// markLetters are the name's letters, drawn on a grid four wide and six
+// tall. Each grid row is half a terminal row, so a letter is three rows
+// tall and its strokes are about as thick as they are wide. The top row is
+// only used by the ascender of the k.
+var markLetters = map[rune][6]string{
+	's': {"....", ".###", "#...", ".##.", "...#", "###."},
+	'e': {"....", ".##.", "#..#", "####", "#...", ".###"},
+	'k': {"#...", "#..#", "#.#.", "##..", "#.#.", "#..#"},
+}
+
+// markName draws a word from markLetters as three rows of half blocks.
+func markName(word string) [3]string {
+	var rows [3]strings.Builder
+	for i, letter := range word {
+		grid := markLetters[letter]
+		for row := range rows {
+			if i > 0 {
+				rows[row].WriteByte(' ')
+			}
+			top, bottom := grid[2*row], grid[2*row+1]
+			for col := range top {
+				switch {
+				case top[col] == '#' && bottom[col] == '#':
+					rows[row].WriteRune('█')
+				case top[col] == '#':
+					rows[row].WriteRune('▀')
+				case bottom[col] == '#':
+					rows[row].WriteRune('▄')
+				default:
+					rows[row].WriteByte(' ')
+				}
+			}
+		}
+	}
+	return [3]string{rows[0].String(), rows[1].String(), rows[2].String()}
+}
+
+// markWidth is the width of the large mark: the seal, a gap and the name.
+const markWidth = 6 + 2 + 4*4 + 3
+
+// Mark returns the seal and the name for the empty full-screen view. With
+// room, both are three rows tall: the seal is a shu square with a band in
+// the light color across it, as on the website, and the name is drawn in
+// block letters of the same height. The band is the one place seek paints
+// a background, because one cell there holds two colors. A narrow terminal
+// gets the one-line mark.
+func (s Styles) Mark(width int) []string {
+	if width < markWidth {
+		return []string{s.Accent.Render(Seal) + " " + s.Bold.Render("seek")}
+	}
+	// The lighter of the two text colors, whichever theme is on.
+	band := s.Palette.Text
+	if s.Name == "light" {
+		band = s.Palette.Ink
+	}
+	top := s.Accent.Background(lipgloss.Color(band)).Render(strings.Repeat("▀", 6))
+	block := s.Accent.Render(strings.Repeat("█", 6))
+	name := markName("seek")
+	lines := make([]string, 3)
+	for row, seal := range []string{top, block, block} {
+		lines[row] = seal + "  " + s.Text.Render(name[row])
 	}
 	return lines
 }

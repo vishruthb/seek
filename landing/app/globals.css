@@ -83,6 +83,10 @@
 
 :root {
   color-scheme: dark;
+  /* How far artwork is tinted toward the page color, and how much of its
+     color it keeps. Dark needs more of both than light. */
+  --art-wash: 42%;
+  --art-saturation: 0.72;
 }
 
 @media (prefers-color-scheme: light) {
@@ -97,7 +101,19 @@
     --color-shu-hover: #a23f28;
     /* Light ochre is below 4.5:1 on canvas, so inline code uses ai blue. */
     --color-inline-code: #2c5a8f;
+    --art-wash: 14%;
+    --art-saturation: 0.85;
   }
+}
+
+/* Artwork sits behind windows and cards. No blur: the brushwork stays
+   sharp, only its color and contrast are lowered. */
+.art-plate {
+  filter: saturate(var(--art-saturation));
+}
+
+.art-wash {
+  background-color: color-mix(in srgb, var(--color-canvas) var(--art-wash), transparent);
 }
 
 @utility focus-ring {

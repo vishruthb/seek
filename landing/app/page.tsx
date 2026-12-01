@@ -7,6 +7,8 @@ import Nav from "@/components/Nav";
 import Pipe from "@/components/Pipe";
 import Providers from "@/components/Providers";
 import Scrollback from "@/components/Scrollback";
+import Settings from "@/components/Settings";
+import Usage from "@/components/Usage";
 
 export default function Page() {
   return (
@@ -17,6 +19,8 @@ export default function Page() {
         <Scrollback />
         <Pipe />
         <Providers />
+        <Usage />
+        <Settings />
         <Features />
         <Keybindings />
         <Install />

@@ -4,7 +4,7 @@ import Window from "@/components/ui/Window";
 import { providers, providerSection } from "@/content/site";
 
 const COLS = 80;
-const ROWS = 11;
+const ROWS = 10;
 
 // Split, reversed: the picker window left, text right on wide screens.
 export default function Providers() {

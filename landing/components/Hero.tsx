@@ -54,13 +54,7 @@ export default function Hero() {
 
         {/* Windows keep their size; the panel crops them on narrow screens. */}
         <div className="relative mt-10 h-[560px] overflow-clip rounded-window md:h-[640px] lg:aspect-[16/10] lg:h-auto">
-          {/* On wide panels the whole print shows; the slight scale trims the
-              scan's paper corners above the blue band. */}
-          <Artwork
-            art={art.hero}
-            priority
-            className="object-[28%_50%] lg:origin-bottom lg:scale-[1.03] lg:object-center"
-          />
+          <Artwork art={art.hero} priority className="object-[28%_50%] lg:object-center" />
           <Window
             title={heroReader.title}
             label={heroReader.label}

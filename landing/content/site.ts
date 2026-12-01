@@ -53,7 +53,8 @@ export const hero = {
 
 // Prints by Utagawa Hiroshige (public domain, images CC0 from the Art
 // Institute of Chicago), repainted as brush strokes by scripts/paint.py
-// and used as backgrounds. `src` is relative to public/.
+// and used as backgrounds. Each is cropped to drop the print's title seal
+// and, on the hero, its blue sky band. `src` is relative to public/.
 export type Artwork = {
   src: string;
   width: number;
@@ -61,9 +62,9 @@ export type Artwork = {
 };
 
 export const art = {
-  hero: { src: "/art/mishima.jpg", width: 1600, height: 993 },
-  pipe: { src: "/art/mitsuke.jpg", width: 2400, height: 1351 },
-  install: { src: "/art/hamamatsu.jpg", width: 2400, height: 1351 },
+  hero: { src: "/art/mishima.jpg", width: 1600, height: 893 },
+  pipe: { src: "/art/mitsuke.jpg", width: 2316, height: 1351 },
+  install: { src: "/art/hamamatsu.jpg", width: 2304, height: 1331 },
 } satisfies Record<string, Artwork>;
 
 // Terminal windows. Every line is taken from a real seek session
@@ -224,6 +225,7 @@ export const providers: string[] = [
   "DeepSeek",
   "xAI",
   "OpenAI",
+  "Anthropic",
   "Ollama",
   "LM Studio",
   "llama.cpp",
@@ -233,20 +235,98 @@ export const providers: string[] = [
 
 export const providerSection = {
   heading: "Any model, your key",
-  text: "Export a provider key such as `OPENROUTER_API_KEY` and seek uses it, or run a local model. Switch mid-session with `/provider` and `/model`.",
+  text: "Export a provider key such as `OPENROUTER_API_KEY` and seek uses it, or run a local model. `/provider` and `/model` switch and save your choice. The model list shows each price where the provider reports one.",
   listLabel: "Model providers",
   window: {
     title: windowTitle,
-    label: "The /provider command suggesting model providers",
+    label: "The /model command listing models with their prices",
     lines: [],
     footer: [
-      [marker, say("/provider")],
-      [{ text: "› openrouter", tone: "accent" }, mute("   key in env")],
-      [say("  groq")],
-      [say("  cerebras")],
-      [say("  together")],
-      [say("  ollama"), mute("       local")],
-      [say("  lmstudio"), mute("     local")],
+      [marker, say("/model ")],
+      [{ text: "› baidu/ernie-5.5-flash-pre…", tone: "accent" }, mute("  free")],
+      [say("  google/gemma-4-31b-it:free"), mute("  free")],
+      [say("  inference-net/schematron-…"), mute("  $0.03 in, $0.15 out per 1M tokens")],
+      [say("  cohere/command-r7b-12-2024"), mute("  $0.04 in, $0.15 out per 1M tokens")],
+      [say("  google/gemma-3-12b-it     "), mute("  $0.05 in, $0.15 out per 1M tokens")],
+    ],
+  } satisfies TermWindow,
+};
+
+const readerHeader: TermLine = {
+  left: [{ text: "seek", tone: "brand" }, mute("  openrouter/baidu/ernie-5.5-flash-preview:free")],
+  right: [],
+};
+
+const bullet = (text: string): TermLine => [mute("• "), say(text)];
+const heading = (text: string): TermLine => [{ text, tone: "strong" }];
+
+export const usage = {
+  heading: "Usage and quota",
+  text: "`/usage` shows the tokens and cost of this session, your rate limits, and the quota your provider reports, such as OpenRouter's free requests per day.",
+  window: {
+    title: windowTitle,
+    label: "The /usage command showing session tokens, rate limits and account quota",
+    lines: [
+      readerHeader,
+      [],
+      heading("Usage"),
+      [],
+      [say("OpenRouter, baidu/ernie-5.5-flash-preview:free")],
+      [],
+      heading("This session"),
+      [],
+      bullet("Answers: 3"),
+      bullet("Tokens: 6,420 in, 1,236 out"),
+      bullet("Cost: $0"),
+      [],
+      heading("Rate limits"),
+      [],
+      bullet("Requests: 17 of 20 left, resets in 41s"),
+      [],
+      heading("Account"),
+      [],
+      bullet("Free model requests today: 38 of 50 left"),
+      bullet("Plan: free tier"),
+      bullet("Spent: $0 today, $0 this month, $0 in total"),
+    ],
+    footer: [[mute("esc back")]],
+  } satisfies TermWindow,
+};
+
+const setting = (label: string, value: string): TermLine => [
+  say(`  ${label.padEnd(16)}  `),
+  mute(value),
+];
+
+export const settings = {
+  heading: "Saved settings",
+  text: "`/settings` changes your defaults and saves them to `~/.config/seek/config.toml`. Keys are typed masked and never shown.",
+  window: {
+    title: windowTitle,
+    label: "The /settings panel with the search depth row selected",
+    lines: [
+      [mute("Settings, saved to /Users/dev/.config/seek/config.toml")],
+      setting("Start in", "inline"),
+      setting("Theme", "auto"),
+      setting("Answer style", "concise"),
+      setting("Provider", "openrouter"),
+      setting("Model", "baidu/ernie-5.5-flash-preview:free"),
+      setting("Provider key", "set"),
+      setting("Tavily key", "set"),
+      [
+        { text: "› ", tone: "accent" },
+        { text: "Search depth".padEnd(16), tone: "strong" },
+        say("  "),
+        { text: "‹ fast ›", tone: "accent" },
+      ],
+      setting("Search results", "5"),
+      setting("Follow-up memory", "10"),
+      setting("History", "on"),
+      setting("Print on quit", "off"),
+      setting("Browser", "system default"),
+      [mute("advanced is slowest and costs 2 Tavily credits")],
+      [],
+      [mute("j/k move  ←/→ change  esc close")],
     ],
   } satisfies TermWindow,
 };
@@ -274,6 +354,14 @@ export const features = {
     {
       title: "Keyboard-first",
       text: "Type `/` for commands. `esc` stops an answer and `ctrl+o` opens the full-screen reader.",
+    },
+    {
+      title: "Four search depths",
+      text: "`/depth` picks from `ultra-fast` to `advanced`. `fast` is the default.",
+    },
+    {
+      title: "Follow-ups reuse sources",
+      text: "Ask seek to shorten, simplify or reformat an answer and it reuses that answer's sources instead of searching again.",
     },
   ] satisfies Feature[],
 };
@@ -311,6 +399,7 @@ export const keybindings = {
         { keys: ["tab"], action: "Switch to sources" },
         { keys: ["f"], action: "Ask a follow-up" },
         { keys: ["/"], action: "Find in the answer" },
+        { keys: ["n", "N"], action: "Next or previous match" },
         { keys: ["y", "Y"], action: "Copy the answer or a code block" },
         { keys: ["q"], action: "Back to inline" },
       ],
@@ -331,6 +420,8 @@ export const keybindings = {
         { keys: ["/"], action: "Open commands" },
         { keys: ["↑", "↓"], action: "Pick a suggestion" },
         { keys: ["/provider"], action: "Switch model provider" },
+        { keys: ["/settings"], action: "Change saved defaults" },
+        { keys: ["/usage"], action: "Show tokens, cost and quota" },
       ],
     },
   ] satisfies KeyGroup[],

@@ -8,7 +8,7 @@ export default function Features() {
       <h2 id="features-heading" className="sr-only">
         {features.label}
       </h2>
-      <ul className="m-0 mx-auto grid max-w-page list-none gap-x-8 gap-y-10 p-0 sm:grid-cols-2 lg:grid-cols-4">
+      <ul className="m-0 mx-auto grid max-w-page list-none gap-x-8 gap-y-10 p-0 sm:grid-cols-2 lg:grid-cols-3">
         {features.items.map((item) => (
           <li key={item.title} className="border-t border-hairline pt-5">
             <h3 className="text-body-md font-bold text-ink">{item.title}</h3>

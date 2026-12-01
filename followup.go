@@ -1,0 +1,88 @@
+package main
+
+import (
+	"regexp"
+	"strings"
+)
+
+// A follow-up that only asks to reshape the last answer (shorter, simpler,
+// as a table) needs no new search: the sources it was written from are
+// reused. The rules are deliberately narrow. A question that names a new
+// topic, or asks for anything current, is searched as usual, and /retry
+// always searches.
+
+var (
+	// What the question asks to be done to the answer.
+	reshapeRE = regexp.MustCompile(`\b(re-?summari[sz]e|summari[sz]e|summary|tl;?dr|shorten|shorter|briefer|condense|simplify|simpler|eli5|rephrase|reword|rewrite|elaborate|expand|clarify|explain|in other words|say that again|more details?|what do you mean|what does that mean|as a table|as bullets|as a list|bullet points|step by step|continue|go on|keep going)\b`)
+	// Anything that wants new information is searched.
+	freshRE = regexp.MustCompile(`\b(search|look up|google|find|latest|newest|current|currently|today|news|recent|price|compare|versus|vs)\b`)
+	wordRE  = regexp.MustCompile(`[a-z0-9']+`)
+)
+
+// reshapeFiller is every word a reshaping request can use without naming a
+// topic: words that point back at the answer, and small talk around them.
+var reshapeFiller = wordSet(`
+	that this it its those these above previous prior last your the answer
+	response reply explanation part bit point section paragraph sentence
+	sentences line lines word words code example examples list table
+	a an and as at be but by can could do for from give i in into is just
+	make me more much my of ok okay on one or please pls put show so some
+	than then to two three four five up us was way with would you
+	again short brief quick quickly simple plain english little less
+	shorter simpler briefer now thanks
+`)
+
+func wordSet(words string) map[string]bool {
+	set := map[string]bool{}
+	for _, word := range strings.Fields(words) {
+		set[word] = true
+	}
+	return set
+}
+
+const maxReshapeWords = 12
+
+// refersToLastAnswer reports whether question only asks to reshape the
+// previous answer: it names a reshaping ("summarize", "as a table") and no
+// topic of its own. "summarize that" qualifies; "summarize the raft paper"
+// does not.
+func refersToLastAnswer(question string) bool {
+	question = strings.ToLower(strings.TrimSpace(question))
+	if question == "" || strings.Contains(question, "@[") || strings.Contains(question, "://") {
+		return false
+	}
+	if len(strings.Fields(question)) > maxReshapeWords || freshRE.MatchString(question) || !reshapeRE.MatchString(question) {
+		return false
+	}
+	rest := reshapeRE.ReplaceAllString(question, " ")
+	for _, word := range wordRE.FindAllString(rest, -1) {
+		if !isNumber(word) && !reshapeFiller[word] {
+			return false
+		}
+	}
+	return true
+}
+
+func isNumber(word string) bool {
+	for _, r := range word {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return word != ""
+}
+
+// reusableTurn returns the turn whose sources a follow-up can reuse: the
+// previous one, if it was answered and its search results are still in
+// memory. A chat reopened from history has none, so it searches.
+func (m *model) reusableTurn(turn Turn) (Turn, bool) {
+	idx := len(m.turns) - 1
+	if idx < 0 || m.orchestrator == nil || !m.orchestrator.WebSearchEnabled() || turn.PipedInput != nil || len(turn.AttachedFiles) > 0 || !refersToLastAnswer(turn.Query) {
+		return Turn{}, false
+	}
+	previous := m.turns[idx]
+	if previous.Error != "" || strings.TrimSpace(previous.Response) == "" || !previous.resultsKept {
+		return Turn{}, false
+	}
+	return previous, true
+}

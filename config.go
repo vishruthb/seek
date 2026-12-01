@@ -350,12 +350,12 @@ func (c Config) presetSettings(name string) modelSettings {
 	return settings
 }
 
-func newModelClient(cfg Config) (*llm.Client, error) {
+func newModelClient(cfg Config) (llm.ModelClient, error) {
 	settings := cfg.resolveModel()
 	if strings.TrimSpace(settings.BaseURL) == "" {
 		return nil, fmt.Errorf("provider %q needs base_url in %s", settings.Provider, ConfigPath())
 	}
-	client, err := llm.NewClient(llm.ClientConfig{
+	client, err := llm.New(llm.ClientConfig{
 		Provider: settings.Provider,
 		Label:    settings.Label,
 		BaseURL:  settings.BaseURL,

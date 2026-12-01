@@ -22,7 +22,7 @@ func runSetup() error {
 
 // listModels is a variable so tests can stub the network.
 var listModels = func(ctx context.Context, settings modelSettings) ([]llm.ModelInfo, error) {
-	client, err := llm.NewClient(llm.ClientConfig{
+	client, err := llm.New(llm.ClientConfig{
 		Provider: settings.Provider,
 		Label:    settings.Label,
 		BaseURL:  settings.BaseURL,
@@ -122,15 +122,15 @@ func runSetupWizard(in io.Reader, out io.Writer, path string) error {
 	models, listErr := listModels(ctx, settings)
 	cancel()
 	if listErr == nil && len(models) > 0 {
-		fmt.Fprintln(out, "models (free first):")
+		fmt.Fprintln(out, "models:")
 		for i, info := range models {
 			if i == 12 {
 				fmt.Fprintf(out, "  ... %d more, see seek --models\n", len(models)-i)
 				break
 			}
 			mark := ""
-			if info.Free {
-				mark = "  free"
+			if price := info.PriceLabel(); price != "" {
+				mark = "  " + price
 			}
 			fmt.Fprintf(out, "  %s%s\n", info.ID, mark)
 		}

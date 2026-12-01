@@ -271,3 +271,42 @@ func TestProviderReusesLegacyKeyForTheSameHost(t *testing.T) {
 		t.Fatalf("a custom base_url got the legacy key: %q", got.APIKey)
 	}
 }
+
+func TestAnthropicProviderResolvesKeyAndDefaultModel(t *testing.T) {
+	clearProviderEnv(t)
+	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-env")
+	cfg := DefaultConfig()
+	cfg.Provider = "anthropic"
+	got := cfg.resolveModel()
+	if got.Provider != "anthropic" || got.Label != "Anthropic" || got.APIKey != "sk-ant-env" || got.Model != "claude-sonnet-5-5" {
+		t.Fatalf("unexpected settings: provider=%q label=%q model=%q key set=%v", got.Provider, got.Label, got.Model, got.APIKey != "")
+	}
+	client, err := newModelClient(cfg)
+	if err != nil {
+		t.Fatalf("newModelClient: %v", err)
+	}
+	if _, ok := client.(*llm.AnthropicClient); !ok || client.Name() != "anthropic/claude-sonnet-5-5" {
+		t.Fatalf("expected the Anthropic client, got %T %q", client, client.Name())
+	}
+	// The key never goes to another provider.
+	cfg.Provider = "openai"
+	if key := cfg.resolveModel().APIKey; key != "" {
+		t.Fatalf("openai got the Anthropic key")
+	}
+}
+
+func TestModelPickerShowsPrices(t *testing.T) {
+	m := &model{models: []llm.ModelInfo{
+		{ID: "a/free", Free: true},
+		{ID: "b/paid", Priced: true, InputPrice: 2, OutputPrice: 10},
+		{ID: "c/unknown"},
+	}}
+	items := modelOptions(m)
+	if len(items) != 3 || items[0].Detail != "free" || items[1].Detail != "$2 in, $10 out per 1M tokens" || items[2].Detail != "" {
+		t.Fatalf("unexpected picker rows: %#v", items)
+	}
+	list := modelListMarkdown(m.models, "b/paid")
+	if !strings.Contains(list, "- `b/paid` $2 in, $10 out per 1M tokens (active)") || !strings.Contains(list, "- `c/unknown`\n") {
+		t.Fatalf("unexpected list:\n%s", list)
+	}
+}

@@ -204,6 +204,9 @@ func (m *model) statusLine(width int) string {
 func (m *model) phaseLabel() string {
 	switch m.phase {
 	case phaseSearching:
+		if idx := m.currentTurn(); idx >= 0 && m.turns[idx].reused {
+			return "Reusing the last sources"
+		}
 		if !m.orchestrator.WebSearchEnabled() {
 			return "Answering without web search"
 		}
@@ -259,6 +262,9 @@ func (m *model) idleHint() string {
 	if t := m.lastTiming; t.TotalMs > 0 && len(m.turns) > 0 {
 		if !m.orchestrator.WebSearchEnabled() {
 			return "Answered in " + seconds(t.LLMMs)
+		}
+		if idx := m.currentTurn(); idx >= 0 && m.turns[idx].reused {
+			return fmt.Sprintf("Reused the last sources, answered in %s. /retry searches again", seconds(t.LLMMs))
 		}
 		return fmt.Sprintf("Searched in %s, answered in %s", seconds(t.SearchMs), seconds(t.LLMMs))
 	}

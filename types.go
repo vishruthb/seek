@@ -1,5 +1,7 @@
 package main
 
+import searchpkg "seek/search"
+
 type Source struct {
 	Title  string
 	URL    string
@@ -16,6 +18,14 @@ type Turn struct {
 	IsFollowUp    bool
 	Error         string
 	HistoryID     *int64
+
+	// results are this turn's search results, kept in memory so a follow-up
+	// that only reshapes the answer can reuse them. resultsKept is set once
+	// they arrive, including when the search found nothing. reused marks a
+	// turn answered from the previous turn's results.
+	results     []searchpkg.SearchResult
+	resultsKept bool
+	reused      bool
 }
 
 type CodeBlock struct {

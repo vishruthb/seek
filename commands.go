@@ -66,9 +66,10 @@ func slashCommands() []slashCommand {
 		{Name: "new", Usage: "/new", Description: "start a new chat", Run: (*model).cmdNew},
 		{Name: "resume", Usage: "/resume [id]", Description: "continue a saved chat", Run: (*model).cmdResume},
 		{Name: "settings", Usage: "/settings", Description: "change and save your defaults", Run: (*model).cmdSettings},
-		{Name: "provider", Usage: "/provider <name> [model]", Description: "switch model provider for this session", Args: providerOptions, Run: (*model).cmdProvider},
-		{Name: "model", Usage: "/model <id>", Description: "switch model for this session", Args: modelOptions, Run: (*model).cmdModel},
-		{Name: "models", Usage: "/models", Description: "list the provider's models, free ones first", Run: (*model).cmdModels},
+		{Name: "provider", Usage: "/provider <name> [model]", Description: "switch model provider and save it", Args: providerOptions, Run: (*model).cmdProvider},
+		{Name: "model", Usage: "/model <id>", Description: "switch model and save it", Args: modelOptions, Run: (*model).cmdModel},
+		{Name: "models", Usage: "/models", Description: "list the provider's models and prices", Run: (*model).cmdModels},
+		{Name: "usage", Usage: "/usage", Description: "show tokens, cost, rate limits and quota", Run: (*model).cmdUsage},
 		{Name: "mode", Usage: "/mode <style>", Description: "set answer style and save it", Args: options("concise", "short and skimmable", "learning", "intuition first, then mechanics", "explanatory", "sections and tradeoffs", "oneliner", "one or two sentences"), Run: (*model).cmdMode},
 		{Name: "depth", Usage: "/depth ultra-fast|fast|basic|advanced", Description: "set Tavily search depth", Args: options("ultra-fast", "quickest, least thorough", "fast", "the default", "basic", "slower, more thorough", "advanced", "slowest, costs 2 Tavily credits"), Run: (*model).cmdDepth},
 		{Name: "results", Usage: "/results <1-20>", Description: "set how many search results the model reads", Run: (*model).cmdResults},
@@ -215,11 +216,7 @@ func modelOptions(m *model) []suggestion {
 	}
 	items := make([]suggestion, 0, len(m.models))
 	for _, info := range m.models {
-		detail := ""
-		if info.Free {
-			detail = "free"
-		}
-		items = append(items, suggestion{Title: info.ID, Detail: detail, Value: info.ID})
+		items = append(items, suggestion{Title: info.ID, Detail: info.PriceLabel(), Value: info.ID})
 	}
 	return items
 }
@@ -260,8 +257,8 @@ func modelListMarkdown(models []llmpkg.ModelInfo, active string) string {
 	b.WriteString("## Models\n\n")
 	for _, info := range models {
 		line := "- `" + info.ID + "`"
-		if info.Free {
-			line += " free"
+		if price := info.PriceLabel(); price != "" {
+			line += " " + price
 		}
 		if info.ID == active {
 			line += " (active)"
@@ -285,7 +282,10 @@ func (m *model) cmdProvider(args []string) tea.Cmd {
 	if len(args) == 2 {
 		cfg.Model = args[1]
 	}
-	return m.applySessionConfig(cfg, "Provider set to "+name, nil)
+	model := cfg.Model
+	return m.applySessionConfig(cfg, "Provider set to "+name, func(file *Config) {
+		file.Provider, file.Model, file.BaseURL, file.LLMBackend = name, model, "", ""
+	})
 }
 
 func (m *model) cmdModel(args []string) tea.Cmd {
@@ -294,7 +294,16 @@ func (m *model) cmdModel(args []string) tea.Cmd {
 	}
 	cfg := m.config
 	cfg.Model = args[0]
-	return m.applySessionConfig(cfg, "Model set to "+args[0], nil)
+	// The model is saved with the provider it belongs to, so a provider
+	// picked with --provider or found from the environment does not leave
+	// the saved model pointing at a different one next time.
+	provider := cfg.resolveModel().Provider
+	return m.applySessionConfig(cfg, "Model set to "+args[0], func(file *Config) {
+		file.Model = args[0]
+		if _, known := llmpkg.LookupPreset(provider); known && file.Provider != provider {
+			file.Provider, file.BaseURL, file.LLMBackend = provider, "", ""
+		}
+	})
 }
 
 func (m *model) cmdBackend(args []string) tea.Cmd {

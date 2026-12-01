@@ -188,6 +188,7 @@ type model struct {
 	edit            textinput.Model
 	settingsIndex   int
 	warmedAt        time.Time
+	spend           sessionUsage
 	settingsEditing bool
 
 	suggest          suggestState
@@ -331,6 +332,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.flashFor("seek "+latest+" is out. Run seek --update", "warning", updateFlashDelay)
 		}
 		return m, nil
+
+	case usageLoadedMsg:
+		return m, m.showOverlay(m.usageMarkdown(msg.Facts, msg.Err))
 
 	case modelsLoadedMsg:
 		m.modelsLoading = false

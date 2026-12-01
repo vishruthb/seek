@@ -6,8 +6,9 @@ import (
 	"strings"
 )
 
-// Preset names an OpenAI-compatible endpoint. Base URLs were checked against
-// each provider's live /models endpoint. Model is set only where a default is
+// Preset names a model provider. All but Anthropic are OpenAI-compatible
+// endpoints, and their base URLs were checked against each provider's live
+// /models endpoint. Anthropic uses its own Messages API (see anthropic.go). Model is set only where a default is
 // known to exist; otherwise the user picks one (seek --models lists them).
 type Preset struct {
 	Name    string
@@ -34,6 +35,7 @@ var Presets = []Preset{
 	{Name: "deepseek", Label: "DeepSeek", BaseURL: "https://api.deepseek.com/v1", KeyEnv: []string{"DEEPSEEK_API_KEY"}},
 	{Name: "xai", Label: "xAI", BaseURL: "https://api.x.ai/v1", KeyEnv: []string{"XAI_API_KEY"}},
 	{Name: "openai", Label: "OpenAI", BaseURL: "https://api.openai.com/v1", KeyEnv: []string{"OPENAI_API_KEY"}},
+	{Name: AnthropicPreset, Label: "Anthropic", BaseURL: anthropicBaseURL, KeyEnv: []string{"ANTHROPIC_API_KEY"}, Model: "claude-sonnet-5-5"},
 	{Name: "ollama", Label: "Ollama", BaseURL: "http://localhost:11434", Model: "llama3.1:8b", Local: true},
 	{Name: "lmstudio", Label: "LM Studio", BaseURL: "http://localhost:1234/v1", Local: true},
 	{Name: "llamacpp", Label: "llama.cpp", BaseURL: "http://localhost:8080/v1", Local: true},

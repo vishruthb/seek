@@ -70,8 +70,16 @@ func (m *model) retryLastTurn() tea.Cmd {
 }
 
 // startTurn appends turn (or replaces the last one) and starts its search.
+// A new turn that only reshapes the last answer reuses that answer's
+// sources. A replaced turn (/retry) always searches.
 func (m *model) startTurn(turn Turn, replace bool) tea.Cmd {
 	m.stopActiveRequest()
+	turn.results, turn.resultsKept, turn.reused = nil, false, false
+	if !replace {
+		if previous, ok := m.reusableTurn(turn); ok {
+			turn.results, turn.reused = previous.results, true
+		}
+	}
 	m.requestID++
 	m.requestCtx, m.cancel = context.WithCancel(context.Background())
 	if replace && len(m.turns) > 0 {
@@ -119,6 +127,10 @@ func (m *model) startSearch() tea.Cmd {
 		query = strings.TrimSpace(m.turns[idx].Query)
 	}
 	ctx, orchestrator, requestID := m.requestCtx, m.orchestrator, m.requestID
+	if turn := m.turns[idx]; turn.reused {
+		results := turn.results
+		return func() tea.Msg { return searchCompleteMsg{RequestID: requestID, Results: results} }
+	}
 	return func() tea.Msg {
 		results, err := orchestrator.Search(ctx, query)
 		return searchCompleteMsg{RequestID: requestID, Results: results, Err: err}
@@ -135,6 +147,7 @@ func (m *model) handleSearchComplete(msg searchCompleteMsg) tea.Cmd {
 		return m.failTurn(msg.Err)
 	}
 	results := sanitizeSearchResults(msg.Results)
+	m.turns[idx].results, m.turns[idx].resultsKept = results, true
 	m.turns[idx].Sources = sourcesFromSearchResults(results)
 	m.phase = phaseReading
 	m.answerAt = time.Now()
@@ -233,6 +246,7 @@ func (m *model) completeTurn() tea.Cmd {
 		llmMs = time.Since(m.answerAt).Milliseconds()
 	}
 	m.lastTiming = SearchTiming{SearchMs: m.searchMs, LLMMs: llmMs, TotalMs: m.searchMs + llmMs}
+	m.recordUsage(true)
 	m.finishRequest()
 	m.refreshReader(m.autoScroll)
 	return tea.Batch(m.commitInline(), m.saveTurnToHistoryCmd(idx))
@@ -240,6 +254,7 @@ func (m *model) completeTurn() tea.Cmd {
 
 func (m *model) failTurn(err error) tea.Cmd {
 	idx := m.currentTurn()
+	m.recordUsage(false)
 	m.finishRequest()
 	if idx >= 0 {
 		m.turns[idx].Error = friendlyError(err, m.config)

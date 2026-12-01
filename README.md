@@ -9,7 +9,7 @@
 
 AI web search from your terminal, with your project as context.
 
-`seek` detects your stack from the current directory (`go.mod`, `package.json`, `Cargo.toml` and more), searches the web with Tavily, and streams a cited answer from the model you choose: OpenRouter, Groq, Cerebras, Together, Hugging Face, any OpenAI-compatible API, or a local model through Ollama, LM Studio, llama.cpp or vLLM. Answers print into your terminal's scrollback, so they stay after you quit. Every answer is saved to a local SQLite history.
+`seek` detects your stack from the current directory (`go.mod`, `package.json`, `Cargo.toml` and more), searches the web with Tavily, and streams a cited answer from the model you choose: OpenRouter, Groq, Cerebras, Together, Hugging Face, Anthropic, any OpenAI-compatible API, or a local model through Ollama, LM Studio, llama.cpp or vLLM. Answers print into your terminal's scrollback, so they stay after you quit. Every answer is saved to a local SQLite history.
 
 ![seek demo](assets/seek_demo.gif)
 
@@ -39,7 +39,7 @@ seek "how do I read a file line by line in go"
 
 Without a Tavily key, seek answers from the model alone and says so. With no provider key at all, it uses a local Ollama.
 
-For a saved setup, run the wizard. It lists the provider's models (free ones first) and writes `~/.config/seek/config.toml`:
+For a saved setup, run the wizard. It lists the provider's models, with prices where the provider reports them, and writes `~/.config/seek/config.toml`:
 
 ```bash
 seek --setup
@@ -64,6 +64,7 @@ seek --setup
 | `deepseek` | `DEEPSEEK_API_KEY` | pick one |
 | `xai` | `XAI_API_KEY` | pick one |
 | `openai` | `OPENAI_API_KEY` | pick one |
+| `anthropic` | `ANTHROPIC_API_KEY` | `claude-sonnet-5-5` |
 | `ollama` | none | `llama3.1:8b` |
 | `lmstudio`, `llamacpp`, `vllm` | none | pick one |
 | `custom` | `SEEK_API_KEY` | set `base_url` and `model` |
@@ -168,9 +169,10 @@ Type `/` in the input to see them all.
 | Command | |
 | --- | --- |
 | `/settings` | change and save defaults: start inline or full screen, theme, answer style, provider, model, keys, search, history |
-| `/provider <name> [model]` | switch provider for this session |
-| `/model <id>` | switch model; suggestions come from the provider's list |
-| `/models` | list models, free ones first |
+| `/provider <name> [model]` | switch provider and save it |
+| `/model <id>` | switch model and save it; suggestions come from the provider's list |
+| `/models` | list models, with prices where reported |
+| `/usage` | tokens and cost this session, rate limits, and quota where the provider reports it |
 | `/mode <style>` | concise, learning, explanatory or oneliner, saved |
 | `/new`, `/resume [id]` | start fresh or continue a saved chat |
 | `/copy`, `/code`, `/open <n>` | copy the chat, copy a code block, open source n |

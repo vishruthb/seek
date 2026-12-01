@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -25,11 +26,34 @@ type LLMProvider interface {
 	Name() string
 }
 
+// ModelClient is a provider seek can also list models from and warm up.
+type ModelClient interface {
+	LLMProvider
+	Provider() string
+	Model() string
+	Models(ctx context.Context) ([]ModelInfo, error)
+	Preconnect(ctx context.Context)
+}
+
+// New returns the client for cfg.Provider: the Messages API for Anthropic,
+// the OpenAI-compatible API for everything else.
+func New(cfg ClientConfig) (ModelClient, error) {
+	if strings.EqualFold(strings.TrimSpace(cfg.Provider), AnthropicPreset) {
+		return NewAnthropicClient(cfg)
+	}
+	return NewClient(cfg)
+}
+
 type APIError struct {
 	Provider   string
 	StatusCode int
 	Message    string
 	RetryAfter time.Duration
+	// Upstream names the host behind a router such as OpenRouter when that
+	// host is the one that failed. SharedPool is set when the limit hit is
+	// capacity the router shares between all its users.
+	Upstream   string
+	SharedPool bool
 }
 
 func (e *APIError) Error() string {

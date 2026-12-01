@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -607,7 +608,8 @@ func TestSettingsChangeAndSaveDefaults(t *testing.T) {
 
 	// A provider key is typed masked and never shown.
 	m.settingsIndex = settingIndex(t, "Provider")
-	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyLeft})) // ollama -> openai, a hosted provider
+	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyLeft})) // ollama -> anthropic
+	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyLeft})) // anthropic -> openai, a hosted provider
 	provider := m.config.resolveModel().Provider
 	if provider != "openai" {
 		t.Fatalf("expected openai, got %s", provider)
@@ -722,5 +724,68 @@ func TestSettingsThemeRowNeverQueriesTheTerminal(t *testing.T) {
 				t.Fatalf("asked the terminal %d times (want %d), quiet detection ran %d times (want %d)", asked, tc.wantAsked, quiet, tc.wantQuiet)
 			}
 		})
+	}
+}
+
+func TestUpstreamRateLimitMessageNamesTheHostAndTheWayOut(t *testing.T) {
+	clearProviderEnv(t)
+	cfg := DefaultConfig()
+	cfg.Provider, cfg.Model = "openrouter", "google/gemma-4-31b-it:free"
+	got := friendlyError(&llmpkg.APIError{Provider: "openrouter", StatusCode: 429, Message: "Provider returned error", Upstream: "Google AI Studio", SharedPool: true}, cfg)
+	want := "google/gemma-4-31b-it:free is rate limited at Google AI Studio, on free capacity shared by every OpenRouter user. Retry in a moment or switch models with /model."
+	if got != want {
+		t.Fatalf("got  %q\nwant %q", got, want)
+	}
+	// A provider's own reason is kept; a generic one is not repeated.
+	if got := friendlyError(&llmpkg.APIError{Provider: "openrouter", StatusCode: 429, Message: "Rate limit exceeded: free-models-per-day."}, cfg); got != "OpenRouter rate limited the request (Rate limit exceeded: free-models-per-day). Try again in a moment." {
+		t.Fatalf("got %q", got)
+	}
+	if got := friendlyError(&llmpkg.APIError{Provider: "openrouter", StatusCode: 429, Message: "Provider returned error"}, cfg); got != "OpenRouter rate limited the request. Try again in a moment." {
+		t.Fatalf("got %q", got)
+	}
+}
+
+type usageLLMProvider struct {
+	fakeLLMProvider
+	report llmpkg.Report
+	facts  []llmpkg.Fact
+}
+
+func (p *usageLLMProvider) LastUsage() llmpkg.Report { return p.report }
+func (p *usageLLMProvider) Account(context.Context) ([]llmpkg.Fact, error) {
+	return p.facts, nil
+}
+
+func TestUsageCommandShowsWhatTheProviderReports(t *testing.T) {
+	clearProviderEnv(t)
+	cfg := DefaultConfig()
+	cfg.Provider, cfg.Model = "openrouter", "vendor/model:free"
+	provider := &usageLLMProvider{
+		fakeLLMProvider: fakeLLMProvider{name: "openrouter/vendor/model:free"},
+		facts:           []llmpkg.Fact{{Label: "Free model requests today", Value: "47 of 50 left"}},
+	}
+	m := newTestModel(t, cfg, &fakeSearchProvider{}, &provider.fakeLLMProvider, ModelOptions{})
+	m.llmProvider = provider
+
+	drive(m, m.runSlashCommand("/usage"))
+	if !strings.Contains(m.overlay, "OpenRouter, vendor/model:free") || !strings.Contains(m.overlay, "No answers yet.") || !strings.Contains(m.overlay, "- Free model requests today: 47 of 50 left") {
+		t.Fatalf("unexpected overlay before any answer:\n%s", m.overlay)
+	}
+
+	provider.report = llmpkg.Report{
+		HasUsage: true,
+		Usage:    llmpkg.Usage{InputTokens: 1200, OutputTokens: 300, Cost: 0.0004, HasCost: true},
+		Limits:   []llmpkg.RateLimit{{Name: "requests", Limit: 50, Remaining: 49, HasLimit: true, HasRemaining: true, Reset: 90 * time.Second}},
+	}
+	m.recordUsage(true)
+	m.recordUsage(true)
+	provider.report.Limits[0].Remaining = 0
+	m.recordUsage(false) // a failed request updates limits, not totals
+
+	drive(m, m.runSlashCommand("/usage"))
+	for _, want := range []string{"- Answers: 2", "- Tokens: 2,400 in, 600 out", "- Cost: $0.0008", "- Requests: 0 of 50 left, resets in 2m0s"} {
+		if !strings.Contains(m.overlay, want) {
+			t.Fatalf("missing %q in:\n%s", want, m.overlay)
+		}
 	}
 }

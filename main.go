@@ -63,7 +63,7 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	fs.StringVar(&providerOverride, "provider", "", "model provider: "+strings.Join(llmpkg.PresetNames(), ", ")+" or custom")
 	fs.StringVar(&modelOverride, "model", "", "model id for the active provider")
-	fs.BoolVar(&listModelsFlag, "models", false, "list the active provider's models (free ones first) and exit")
+	fs.BoolVar(&listModelsFlag, "models", false, "list the active provider's models with prices where reported and exit")
 	fs.BoolVar(&inlineFlag, "inline", false, "answer inline; finished answers stay in your scrollback")
 	fs.BoolVar(&fullscreenFlag, "fullscreen", false, "use the full-screen reader")
 	fs.StringVar(&backendOverride, "backend", "", "legacy: use the ollama_* or openai_* config keys (ollama or openai)")
@@ -389,8 +389,8 @@ func printModels(cfg Config, stdout, stderr io.Writer) int {
 	}
 	for _, info := range models {
 		marker := ""
-		if info.Free {
-			marker = "\tfree"
+		if price := info.PriceLabel(); price != "" {
+			marker = "\t" + price
 		}
 		if info.ID == client.Model() {
 			marker += "\tactive"

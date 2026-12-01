@@ -106,7 +106,7 @@ func settingsList() []setting {
 			Label: "Model",
 			Kind:  settingText,
 			Value: func(m *model) string { return fallbackString(activeModel(m.config), "none, pick one") },
-			Hint:  func(*model) string { return "/models lists them, free ones first" },
+			Hint:  func(*model) string { return "/models lists them with prices" },
 			Set: func(m *model, v string) tea.Cmd {
 				cfg := m.config
 				cfg.Model = v

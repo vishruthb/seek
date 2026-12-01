@@ -40,7 +40,23 @@ func friendlyError(err error, cfg Config) string {
 		case 404:
 			return safe(llmErr.Message + ". Check the model id with /models.")
 		case 429:
-			return safe(fallbackString(settings.Label, llmErr.Provider) + " rate limited the request." + retryHint(llmErr.RetryAfter))
+			label := fallbackString(settings.Label, llmErr.Provider)
+			if llmErr.Upstream != "" {
+				// A router passed on a limit from the host that serves the model.
+				text := fallbackString(settings.Model, "This model") + " is rate limited at " + llmErr.Upstream
+				if llmErr.SharedPool {
+					text += ", on free capacity shared by every " + label + " user"
+				}
+				hint := " Retry in a moment or switch models with /model."
+				if llmErr.RetryAfter > 0 {
+					hint = fmt.Sprintf(" Retry in %s or switch models with /model.", llmErr.RetryAfter.Round(time.Second))
+				}
+				return safe(text + "." + hint)
+			}
+			if reason := rateLimitReason(llmErr.Message); reason != "" {
+				return safe(label + " rate limited the request (" + reason + ")." + retryHint(llmErr.RetryAfter))
+			}
+			return safe(label + " rate limited the request." + retryHint(llmErr.RetryAfter))
 		}
 	}
 
@@ -53,6 +69,17 @@ func friendlyError(err error, cfg Config) string {
 	default:
 		return safe(msg)
 	}
+}
+
+// rateLimitReason is the provider's own explanation when it says more than
+// "rate limited", such as which quota ran out.
+func rateLimitReason(message string) string {
+	reason := strings.TrimRight(strings.TrimSpace(message), ".")
+	lower := strings.ToLower(reason)
+	if reason == "" || lower == "provider returned error" || strings.Contains(lower, "returned http") || len(reason) > 200 {
+		return ""
+	}
+	return reason
 }
 
 func retryHint(after time.Duration) string {

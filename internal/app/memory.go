@@ -30,7 +30,7 @@ const (
 )
 
 // pastReferenceRE matches questions that point at an earlier chat.
-var pastReferenceRE = regexp.MustCompile(`\b(last time|earlier|before|previously|yesterday|remember|again|we (talked|discussed|spoke|looked)|you (said|told|mentioned|suggested|showed)|i asked|my (last|previous) (question|chat))\b`)
+var pastReferenceRE = regexp.MustCompile(`\b(last time|the other day|we (talked|discussed|spoke|looked)|you (said|told|mentioned|suggested|showed)|did you (say|tell|mention|suggest|show)|i asked|my (last|previous|earlier) (question|chat)|(as|like) (before|last time)|remember (when|what|how))\b`)
 
 func notesPath() string {
 	home, err := os.UserHomeDir()
@@ -160,8 +160,10 @@ func (m *model) setNotes(notes []string) {
 }
 
 // recallRelated returns up to maxRecalled saved turns that match question,
-// leaving out the open chat's own turns. A question that points back
-// ("like last time") needs fewer shared words and gets one more turn.
+// leaving out the open chat's own turns. A saved turn must share a topic
+// word with its question and about half the question's topic words overall.
+// A question that points back ("what did you say about x") needs only the
+// shared question word and gets one more turn.
 func recallRelated(store *historypkg.HistoryStore, question, projectDir string, exclude map[int64]bool) []historypkg.SearchRecord {
 	if store == nil {
 		return nil
@@ -208,7 +210,7 @@ func recallRelated(store *historypkg.HistoryStore, question, projectDir string, 
 				matched++
 			}
 		}
-		if matched < need || (inQuery == 0 && !pointsBack) {
+		if matched < need || inQuery == 0 {
 			continue
 		}
 		score := 2*matched + 2*inQuery

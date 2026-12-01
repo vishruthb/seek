@@ -194,6 +194,7 @@ func runPipedStdout(
 	stderr io.Writer,
 ) int {
 	orchestrator := NewOrchestrator(searchProvider, llmProvider, cfg.MaxResults, cfg.OutputFormat, projectCtx)
+	orchestrator.notes = loadNotes()
 	answer, sources, timing, err := orchestrator.SearchAndAnswerPiped(ctx, input, nil)
 	if err != nil {
 		fmt.Fprintf(stderr, "seek: %s\n", friendlyError(err, cfg))

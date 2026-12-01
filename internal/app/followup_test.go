@@ -158,6 +158,8 @@ func TestLeansOnContext(t *testing.T) {
 		"how do i do it in python":                true,
 		"vs tokio":                                true,
 		"what is a transformer":                   false,
+		"docker compose volumes":                  false,
+		"postgres vacuum full":                    false,
 		"a library that parses json in go":        false,
 		"how do i read a file line by line in go": false,
 		"explain the raft consensus algorithm in distributed systems with examples": false,

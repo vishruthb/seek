@@ -103,8 +103,12 @@ func leansOnContext(question string) bool {
 	switch {
 	case len(words) == 0:
 		return false
-	case connectiveRE.MatchString(question), len(words) <= 3:
+	case connectiveRE.MatchString(question):
 		return true
+	case len(words) <= 3:
+		// "why?" or "in python" leans on the last question; "postgres
+		// vacuum full" is a topic of its own.
+		return len(contentWords(question)) <= 1
 	case len(words) > maxContextualWords:
 		return false
 	}

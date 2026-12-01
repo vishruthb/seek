@@ -22,8 +22,8 @@ func typeText(m *model, text string) {
 func assertTypingReachesInput(t *testing.T, m *model, when string) {
 	t.Helper()
 	m.setInput("")
-	typeText(m, "zq")
-	if got := m.input.Value(); got != "zq" {
+	typeText(m, "qz")
+	if got := m.input.Value(); got != "qz" {
 		t.Fatalf("%s: typing should reach the input, got %q (focus=%v)", when, got, m.focus)
 	}
 	m.setInput("")

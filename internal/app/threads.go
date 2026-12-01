@@ -62,6 +62,7 @@ func (m *model) threadTitle() string { return threadTitle(m.turns, m.side) }
 // request writes to the open chat.
 func (m *model) switchBlocked() tea.Cmd {
 	if m.busy() {
+		m.switchRefused = true
 		return m.flash("Still answering. Wait, or press esc to stop it", "warning")
 	}
 	return nil
@@ -95,10 +96,8 @@ func (m *model) openFreshThread(side *sideChat) {
 	m.resetThreadView()
 }
 
-// openThread takes the chat at index i out of m.threads and opens it.
-func (m *model) openThread(i int) {
-	t := m.threads[i]
-	m.threads = append(m.threads[:i:i], m.threads[i+1:]...)
+// openThread opens a chat that is no longer in m.threads.
+func (m *model) openThread(t thread) {
 	m.generation = t.id
 	m.turns, m.printed, m.lastTiming, m.side = t.turns, t.printed, t.lastTiming, t.side
 	m.workingDir = t.workingDir
@@ -186,15 +185,14 @@ func (m *model) cmdSide(args []string) tea.Cmd {
 	side := &sideChat{parent: m.generation, title: m.threadTitle(), turns: context, branchTurn: branchTurn}
 	m.stashThread()
 	m.openFreshThread(side)
-	// In order: the marker prints before the question does.
-	cmds := []tea.Cmd{
-		m.showThread("↳ side chat from “" + ui.Truncate(side.title, 48) + "”. /back returns"),
-		m.focusInput(),
-	}
+	// The marker prints before the question does. The focus command stays
+	// out of the sequence: its cursor blink would hold the question back.
+	marker := m.showThread("↳ side chat from “" + ui.Truncate(side.title, 48) + "”. /back returns")
+	var ask tea.Cmd
 	if question := strings.TrimSpace(strings.Join(args, " ")); question != "" {
-		cmds = append(cmds, m.beginQuery(question))
+		ask = m.beginQuery(question)
 	}
-	return tea.Sequence(cmds...)
+	return tea.Batch(m.focusInput(), tea.Sequence(marker, ask))
 }
 
 // cmdBack returns from a side chat to the chat it came from, or else to the
@@ -221,9 +219,11 @@ func (m *model) switchToThread(i int) tea.Cmd {
 	if cmd := m.switchBlocked(); cmd != nil {
 		return cmd
 	}
-	id := m.threads[i].id
+	// Out of the list first: stashing can push the last kept chat off it.
+	t := m.threads[i]
+	m.threads = append(m.threads[:i:i], m.threads[i+1:]...)
 	m.stashThread()
-	m.openThread(m.threadIndex(id))
+	m.openThread(t)
 	return tea.Batch(m.showThread("↩ "+ui.Truncate(m.threadTitle(), 60)), m.focusInput())
 }
 

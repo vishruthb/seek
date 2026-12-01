@@ -355,6 +355,7 @@ func (m *model) applySessionConfig(cfg Config, message string, persist func(*Con
 	m.config = cfg
 	m.llmProvider = llmProvider
 	m.orchestrator = NewOrchestrator(searchProvider, llmProvider, cfg.MaxResults, cfg.OutputFormat, m.projectContext)
+	m.orchestrator.notes = m.notes
 	if modelChanged {
 		m.models = nil
 		preconnect(llmProvider)

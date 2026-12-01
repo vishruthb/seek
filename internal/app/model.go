@@ -165,6 +165,9 @@ type model struct {
 	threadSeq      int
 	side           *sideChat
 	threadIndexSel int
+	// switchRefused is set when a chat switch waited on an answer, so the
+	// command typed for it goes back into the input.
+	switchRefused bool
 
 	startupQuery      string
 	initialPipedInput *PipedInput

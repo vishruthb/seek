@@ -177,7 +177,13 @@ func (m *model) handleInputKey(msg tea.KeyMsg) tea.Cmd {
 			return nil
 		case strings.HasPrefix(query, "/"):
 			m.setInput("")
-			return m.runSlashCommand(query)
+			m.switchRefused = false
+			cmd := m.runSlashCommand(query)
+			if m.switchRefused {
+				m.setInput(query)
+				m.input.CursorEnd()
+			}
+			return cmd
 		}
 		if _, _, err := prepareAttachedFiles(query, m.workingDir); err != nil {
 			return m.flash("Attachment failed: "+err.Error(), "error")

@@ -100,11 +100,16 @@ func (m *model) startTurn(turn Turn, replace bool) tea.Cmd {
 	m.findQuery, m.findMatches, m.findIndex = "", nil, 0
 	m.sourceIndex = 0
 	m.codeBlocks, m.codeIndex = nil, 0
-	if m.fullscreen && m.focus != focusInput {
-		m.focus = focusReader
+	// The source list, find and reader mode belong to the old answer; the
+	// input takes over. Pickers stay open.
+	var focusCmd tea.Cmd
+	switch m.focus {
+	case focusSources, focusFind, focusReader:
+		m.find.Blur()
+		focusCmd = m.focusInput()
 	}
 	m.refreshReader(true)
-	return tea.Batch(m.startSearch(), m.spinner.Tick, m.commitInline())
+	return tea.Batch(m.startSearch(), m.spinner.Tick, m.commitInline(), focusCmd)
 }
 
 // turnBefore is the answered turn a new turn follows: the last one, or the

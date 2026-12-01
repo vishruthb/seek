@@ -447,7 +447,7 @@ export const install = {
     {
       id: "source",
       label: "Build from source",
-      code: "git clone https://github.com/vishruthb/seek.git\ncd seek\ngo build -o ~/.local/bin/seek .",
+      code: "git clone https://github.com/vishruthb/seek.git\ncd seek\ngo build -o ~/.local/bin/seek ./cmd/seek",
     },
   ] satisfies InstallTab[],
   steps: [

@@ -22,7 +22,7 @@ curl -fsSL https://seekcli.vercel.app/install.sh | sh
 That installs the binary to `~/.local/bin/seek`. Upgrade later with `seek --update`. From source:
 
 ```bash
-go build -o ~/.local/bin/seek .
+go build -o ~/.local/bin/seek ./cmd/seek
 ```
 
 If `seek` is not found, add `~/.local/bin` to your `PATH`.
@@ -84,6 +84,10 @@ Local servers on your machine or private network (localhost, LAN, `*.local`, Tai
 
 Older configs that use `llm_backend`, `openai_*` and `ollama_*` keep working.
 
+`/model` lists the provider's models, with prices where the provider reports them:
+
+![The /model picker listing free and priced models](assets/models.png)
+
 ## Privacy
 
 - Search queries go to Tavily when a Tavily key is set.
@@ -102,9 +106,13 @@ seek
 
 With no question, seek opens the input. If it finds a project manifest in the current directory or a parent, it adds your stack to searches and answers.
 
+A follow-up that only reshapes the last answer, such as "make that shorter" or "put this as a table", reuses that answer's sources instead of searching again. `/retry` runs it with a new search.
+
 ### Inline and full screen
 
 By default seek runs inline: the question, the answer and its sources print into your terminal's scrollback as they finish, and the input stays at the bottom for follow-ups. Press `ctrl+o` for a full-screen reader with scrolling, a sources list and find. Press `q` to go back.
+
+![The full-screen reader showing an answer and its sources](assets/reader.png)
 
 To start in full screen, use `seek --fullscreen`, or make it the default in `/settings`.
 
@@ -181,6 +189,8 @@ Type `/` in the input to see them all.
 | `/history <q>`, `/recent`, `/stats` | browse saved chats |
 | `/depth`, `/results`, `/toggle`, `/show`, `/help`, `/exit` | search depth, result count, theme, settings, help, quit |
 
+![The /settings panel](assets/settings.png)
+
 ## Keys
 
 | Key | Inline | Full screen |
@@ -194,3 +204,25 @@ Type `/` in the input to see them all.
 | `ctrl+c` | quit | quit |
 
 seek is one binary with no background services.
+
+## Development
+
+```sh
+make build   # builds ./seek
+make test
+make vet
+```
+
+| Path | Contents |
+| --- | --- |
+| `cmd/seek` | entry point |
+| `internal/app` | the terminal app: commands, settings, sessions, views |
+| `internal/llm` | model providers |
+| `internal/search` | Tavily search |
+| `internal/history` | local SQLite history |
+| `internal/context` | project stack detection |
+| `internal/ui` | markdown rendering and themes |
+| `landing` | the website |
+| `scripts/install.sh` | the installer, also served from `landing/public` |
+| `docs/INVARIANTS.md` | invariants and how each was checked |
+| `assets` | the README gif and screenshots, with the VHS tapes that record them |

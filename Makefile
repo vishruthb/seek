@@ -1,16 +1,19 @@
-.PHONY: build test install clean run
+.PHONY: build test vet install clean run
 
 build:
-	go build -o seek .
+	go build -o seek ./cmd/seek
 
 test:
 	go test ./...
 
+vet:
+	go vet ./...
+
 install: build
-	bash install.sh
+	bash scripts/install.sh
 
 run:
-	go run . "$(QUERY)"
+	go run ./cmd/seek "$(QUERY)"
 
 clean:
 	rm -f seek

@@ -1,7 +1,19 @@
 @import "tailwindcss";
 
-/* Palette "hanga", shared with the terminal app. Dark is the default;
-   the light values are below. */
+/* The seek look, "hanga": a woodblock print, not a rendered interface.
+   The terminal app follows the same rules (internal/ui/theme.go).
+
+   1. Block-cut. Every shape is a rectangle. There are no rounded corners,
+      soft shadows or gradients. Depth is a flat block offset behind a
+      shape, like a second printing block slightly out of register.
+   2. Two voices. Diatype Mono carries structure: headings, navigation,
+      controls and labels. Diatype carries prose.
+   3. Print colors, laid down flat: sumi and washi for surfaces, kihada
+      for code. Shu is only for the seal, the cursor, the selection and
+      the main action.
+   4. The seal, a shu square, is the mark. The app draws the same square.
+
+   Dark is the default; the light values are below. */
 @theme {
   --color-*: initial;
   --color-canvas: #1e1c19;
@@ -14,6 +26,10 @@
      its contrast (6.0:1 dark, 5.5:1 light). */
   --color-shu-hover: #e77c5e;
   --color-inline-code: #dcae62;
+  /* The band across the seal: washi in both schemes. */
+  --color-seal-band: #ece3cf;
+  /* The offset block behind a window that sits on the canvas. */
+  --color-block: #2d2924;
 
   /* Terminal windows stay dark in both schemes. */
   --color-term-bg: #151311;
@@ -29,21 +45,23 @@
   --font-mono: var(--font-diatype-mono), "ABC Diatype Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --text-*: initial;
-  --text-display-xl: 64px;
-  --text-display-xl--line-height: 70.4px;
-  --text-display-xl--letter-spacing: -1.6px;
+  /* Display sizes are set in Diatype Mono, which runs wide, so they are
+     smaller and tighter than a sans scale would be. */
+  --text-display-xl: 56px;
+  --text-display-xl--line-height: 62px;
+  --text-display-xl--letter-spacing: -2.8px;
   --text-display-xl--font-weight: 500;
-  --text-display-lg: 48px;
-  --text-display-lg--line-height: 52.8px;
-  --text-display-lg--letter-spacing: -1.2px;
+  --text-display-lg: 44px;
+  --text-display-lg--line-height: 50px;
+  --text-display-lg--letter-spacing: -2.2px;
   --text-display-lg--font-weight: 500;
-  --text-display-hero-sm: 40px;
-  --text-display-hero-sm--line-height: 44px;
-  --text-display-hero-sm--letter-spacing: -1px;
+  --text-display-hero-sm: 30px;
+  --text-display-hero-sm--line-height: 36px;
+  --text-display-hero-sm--letter-spacing: -1.2px;
   --text-display-hero-sm--font-weight: 500;
-  --text-display-md: 32px;
-  --text-display-md--line-height: 40px;
-  --text-display-md--letter-spacing: -0.8px;
+  --text-display-md: 28px;
+  --text-display-md--line-height: 34px;
+  --text-display-md--letter-spacing: -1.1px;
   --text-display-md--font-weight: 500;
   --text-body-lg: 18px;
   --text-body-lg--line-height: 28px;
@@ -64,14 +82,17 @@
   --text-button--line-height: 20px;
   --text-button--font-weight: 500;
 
+  /* Block-cut: square corners everywhere. */
   --radius-*: initial;
-  --radius-control: 3px;
-  --radius-card: 4px;
-  --radius-window: 6px;
+  --radius-control: 0;
+  --radius-card: 0;
+  --radius-window: 0;
 
-  /* Only for terminal windows that float over artwork. */
+  /* A flat block behind a window. `window` is for windows over artwork,
+     `block` for windows on the canvas. */
   --shadow-*: initial;
-  --shadow-window: 0 24px 48px -16px rgb(0 0 0 / 0.55);
+  --shadow-window: 8px 8px 0 0 rgb(21 19 17 / 0.6);
+  --shadow-block: 8px 8px 0 0 var(--color-block);
   --inset-shadow-*: initial;
   --drop-shadow-*: initial;
   --text-shadow-*: initial;
@@ -89,8 +110,12 @@
   --art-saturation: 0.72;
 }
 
+/* The light values. They apply when the device asks for light and no
+   scheme was chosen, or when light was chosen in the footer's selector
+   (data-theme on <html>, see ThemeSwitch). CSS cannot share one block
+   between the two cases, so the values are listed twice: keep them equal. */
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme="dark"]) {
     color-scheme: light;
     --color-canvas: #f3ecdd;
     --color-canvas-soft: #eae1ce;
@@ -101,9 +126,28 @@
     --color-shu-hover: #a23f28;
     /* Light ochre is below 4.5:1 on canvas, so inline code uses ai blue. */
     --color-inline-code: #2c5a8f;
+    --color-seal-band: #f3ecdd;
+    --color-block: #d9cfba;
     --art-wash: 14%;
     --art-saturation: 0.85;
   }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-canvas: #f3ecdd;
+  --color-canvas-soft: #eae1ce;
+  --color-hairline: #d9cfba;
+  --color-ink: #231f1a;
+  --color-body: #4f483e;
+  --color-shu: #b8452a;
+  --color-shu-hover: #a23f28;
+  /* Light ochre is below 4.5:1 on canvas, so inline code uses ai blue. */
+  --color-inline-code: #2c5a8f;
+  --color-seal-band: #f3ecdd;
+  --color-block: #d9cfba;
+  --art-wash: 14%;
+  --art-saturation: 0.85;
 }
 
 /* Artwork sits behind windows and cards. No blur: the brushwork stays
@@ -121,6 +165,32 @@
     outline: 2px solid var(--color-shu);
     outline-offset: 2px;
   }
+}
+
+/* Anchor targets stop below the sticky nav instead of under it. */
+html {
+  scroll-padding-top: 4.5rem;
+}
+
+/* A link to a section scrolls there instead of jumping, and a change of
+   color scheme fades. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    transition:
+      background-color 200ms ease-out,
+      color 200ms ease-out;
+  }
+}
+
+/* The structural voice. Prose stays in the body's sans. */
+h1,
+h2,
+h3 {
+  font-family: var(--font-mono);
 }
 
 body {

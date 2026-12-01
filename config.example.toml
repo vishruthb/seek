@@ -1,15 +1,16 @@
 # Answer model. provider is one of: openrouter, groq, cerebras, together,
 # fireworks, deepinfra, huggingface, nvidia, sambanova, novita, hyperbolic,
-# mistral, deepseek, xai, openai, ollama, lmstudio, llamacpp, vllm, or custom.
+# mistral, deepseek, xai, openai, anthropic, ollama, lmstudio, llamacpp, vllm,
+# or custom.
 # Leave it empty to use the first provider whose key is in your environment.
 provider = "openrouter"
 # Leave empty for the provider's default (openrouter/free on OpenRouter).
-# `seek --models` lists the provider's models, free ones first.
+# `seek --models` lists the provider's models, with prices where reported.
 model = ""
 # Only for custom endpoints or a local server on another port.
 base_url = ""
 
-# Web search. Without a key, seek answers from the model alone.
+# Web search. Without a key, Seek answers from the model alone.
 # Get one at https://tavily.com, or set TAVILY_API_KEY.
 tavily_api_key = ""
 # fastest first: "ultra-fast", "fast", "basic" (1 credit each) or "advanced" (2 credits)

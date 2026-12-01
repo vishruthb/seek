@@ -55,13 +55,26 @@ export const metadata: Metadata = {
   },
 };
 
+// Applies a saved color scheme before the first paint, so the page does not
+// flash the other one. The key matches components/ui/ThemeSwitch.tsx.
+const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t}}catch(e){}})()`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${diatype.variable} ${diatypeMono.variable}`}>
+    // The script below may set data-theme before React loads, so the
+    // attribute can differ from the server's markup.
+    <html
+      lang="en"
+      className={`${diatype.variable} ${diatypeMono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="bg-canvas font-sans text-body-md text-ink antialiased">
         {children}
         <Analytics />

@@ -1,14 +1,26 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, type MouseEvent, useEffect, useState } from "react";
 
 import { copyButton } from "@/content/site";
 
 type CodeBlockProps = {
   code: string;
+  // Shows a shell prompt before a one-line command. It is not copied.
+  prompt?: boolean;
+  // Makes Copy the main action of its section.
+  primary?: boolean;
+  // A height in pixels to hold, so the box can ease between two sizes when
+  // its code changes. Without it the box is as tall as its code.
+  height?: number;
 };
 
-export default function CodeBlock({ code }: CodeBlockProps) {
+export default function CodeBlock({
+  code,
+  prompt = false,
+  primary = false,
+  height,
+}: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -28,13 +40,38 @@ export default function CodeBlock({ code }: CodeBlockProps) {
     }
   }
 
+  // Clicking anywhere in the box copies too. A click that ends a text
+  // selection is left alone, so part of a command can still be selected.
+  function handleBoxClick() {
+    if (window.getSelection()?.toString()) {
+      return;
+    }
+    void handleCopy();
+  }
+
+  function handleButtonClick(event: MouseEvent) {
+    event.stopPropagation();
+    void handleCopy();
+  }
+
   // Allow line breaks after a path "/" (not inside "://"), so a long URL
   // wraps at a path boundary.
   const parts = code.split(/(?<=[^/:]\/)(?=[^/])/);
 
   return (
-    <div className="flex items-start gap-2 rounded-card border border-hairline bg-canvas-soft py-3 pr-2 pl-4">
+    // The button is the control for keyboards and screen readers; the click
+    // on the box is a shortcut for pointers.
+    <div
+      onClick={handleBoxClick}
+      style={height === undefined ? undefined : { height }}
+      className="flex cursor-pointer items-start gap-2 overflow-clip rounded-card border border-hairline bg-canvas-soft py-3 pr-2 pl-4 transition-[height,border-color] duration-200 ease-out hover:border-body"
+    >
       <pre className="min-w-0 flex-1 whitespace-pre-wrap py-0.5 font-mono text-code-md text-ink [overflow-wrap:anywhere]">
+        {prompt ? (
+          <span aria-hidden="true" className="select-none text-body">
+            ${" "}
+          </span>
+        ) : null}
         <code>
           {parts.map((part, index) => (
             <Fragment key={index}>
@@ -46,9 +83,13 @@ export default function CodeBlock({ code }: CodeBlockProps) {
       </pre>
       <button
         type="button"
-        onClick={handleCopy}
+        onClick={handleButtonClick}
         aria-label={copyButton.ariaLabel}
-        className="focus-ring -my-2 inline-flex min-h-11 shrink-0 items-center rounded-control px-3 text-button text-body transition-colors duration-150 hover:bg-hairline hover:text-ink md:-my-1 md:min-h-8"
+        className={`focus-ring -my-2 inline-flex min-h-11 shrink-0 items-center rounded-control px-3 font-mono text-button transition-colors duration-150 md:-my-1 md:min-h-8 ${
+          primary
+            ? "bg-shu text-canvas hover:bg-shu-hover"
+            : "text-body hover:bg-hairline hover:text-ink"
+        }`}
       >
         {copied ? copyButton.done : copyButton.idle}
       </button>

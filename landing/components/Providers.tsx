@@ -6,13 +6,13 @@ import { providers, providerSection } from "@/content/site";
 const COLS = 80;
 const ROWS = 10;
 
-// Split, reversed: the picker window left, text right on wide screens.
+// Text left, the model picker right.
 export default function Providers() {
   const picker = providerSection.window;
   return (
     <section aria-labelledby="providers-heading" className="px-4 py-24 sm:px-6">
-      <div className="mx-auto grid max-w-page grid-cols-[minmax(0,1fr)] items-center gap-10 xl:grid-cols-[auto_minmax(0,1fr)] xl:gap-16">
-        <div className="max-w-lg xl:order-last">
+      <div className="mx-auto grid max-w-page grid-cols-[minmax(0,1fr)] items-center gap-10 xl:grid-cols-[minmax(0,1fr)_auto] xl:gap-16">
+        <div className="max-w-lg">
           <h2 id="providers-heading" className="text-display-md text-balance text-ink">
             {providerSection.heading}
           </h2>
@@ -28,7 +28,7 @@ export default function Providers() {
             ))}
           </ul>
         </div>
-        <div className="-mr-4 min-w-0 overflow-clip sm:-mr-6 xl:mr-0">
+        <div className="-mr-4 min-w-0 overflow-clip pb-2 sm:-mr-6 xl:mr-0 xl:pr-2">
           <Window title={picker.title} label={picker.label} cols={COLS}>
             <Rows
               rows={layoutLines(picker.lines, COLS)}

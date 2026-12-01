@@ -16,7 +16,7 @@ export default function Pipe() {
       <Artwork art={art.pipe} className="object-[34%_50%] md:object-center" />
       {/* As wide as the window from sm up, so the plate lines up with it. */}
       <div className="relative mx-auto flex w-full flex-col items-start sm:w-max">
-        <div className="max-w-md rounded-card border border-hairline bg-canvas p-6">
+        <div className="max-w-md rounded-card border border-hairline bg-canvas p-6 shadow-window">
           <h2 id="pipe-heading" className="text-display-md text-balance text-ink">
             {pipe.heading}
           </h2>

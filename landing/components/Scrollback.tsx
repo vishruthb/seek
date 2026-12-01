@@ -1,11 +1,10 @@
+import SessionVideo from "@/components/SessionVideo";
 import InlineText from "@/components/ui/InlineText";
-import { layoutLines, Rows } from "@/components/ui/term";
-import Window from "@/components/ui/Window";
 import { scrollback } from "@/content/site";
 
 const COLS = 80;
 
-// Text left, a plain window right.
+// Text left, a recorded session right.
 export default function Scrollback() {
   return (
     <section aria-labelledby="scrollback-heading" className="px-4 py-24 sm:px-6">
@@ -18,11 +17,8 @@ export default function Scrollback() {
             <InlineText text={scrollback.text} />
           </p>
         </div>
-        {/* On narrow screens the window runs off the right edge and is clipped. */}
-        <div className="-mr-4 min-w-0 overflow-clip sm:-mr-6 xl:mr-0">
-          <Window title={scrollback.window.title} label={scrollback.window.label} cols={COLS}>
-            <Rows rows={layoutLines(scrollback.window.lines, COLS)} />
-          </Window>
+        <div className="min-w-0">
+          <SessionVideo title={scrollback.title} recording={scrollback.recording} cols={COLS} />
         </div>
       </div>
     </section>

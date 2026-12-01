@@ -167,6 +167,44 @@ func (h *HistoryStore) Search(query string, maxResults int) ([]SearchRecord, err
 	return scanRecords(rows)
 }
 
+// Related returns up to n records that match any of terms, best match
+// first. Terms are lowercase words; characters outside [a-z0-9_] are
+// dropped, and each term also matches as a prefix.
+func (h *HistoryStore) Related(terms []string, n int) ([]SearchRecord, error) {
+	if h == nil || h.db == nil {
+		return nil, errors.New("history store is not initialized")
+	}
+	parts := make([]string, 0, len(terms))
+	for _, term := range terms {
+		clean := strings.Map(func(r rune) rune {
+			if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '_' {
+				return r
+			}
+			return -1
+		}, strings.ToLower(term))
+		if clean != "" {
+			parts = append(parts, clean+"*")
+		}
+	}
+	if len(parts) == 0 {
+		return nil, nil
+	}
+	if n <= 0 {
+		n = 10
+	}
+	rows, err := h.db.Query(`SELECT`+recordColumns+`
+		FROM searches AS s
+		JOIN searches_fts ON searches_fts.rowid = s.id
+		WHERE searches_fts MATCH ?
+		ORDER BY bm25(searches_fts), s.created_at DESC, s.id DESC
+		LIMIT ?`, strings.Join(parts, " OR "), n)
+	if err != nil {
+		return nil, fmt.Errorf("search related history: %w", err)
+	}
+	defer rows.Close()
+	return scanRecords(rows)
+}
+
 const recordColumns = `
 	s.id, s.query, s.response, s.sources, s.project_dir, s.project_stack,
 	s.llm_backend, s.output_format, s.search_ms, s.llm_ms, s.total_ms,

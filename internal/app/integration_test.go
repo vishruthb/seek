@@ -91,7 +91,7 @@ func TestFullPipelineWithRealTavilyAndMockLLM(t *testing.T) {
 		t.Fatal("expected search results")
 	}
 
-	_, err = orchestrator.StreamAnswer(context.Background(), "how to add middleware", results, nil, nil, nil)
+	_, err = orchestrator.StreamAnswer(context.Background(), "how to add middleware", results, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("StreamAnswer: %v", err)
 	}

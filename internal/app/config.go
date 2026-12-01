@@ -57,6 +57,8 @@ type Config struct {
 	Browser        string `toml:"browser"`
 	MaxTurns       int    `toml:"max_turns"`
 	HistoryEnabled bool   `toml:"history_enabled"`
+	// Memory recalls matching earlier chats as context.
+	Memory bool `toml:"memory"`
 	HistoryDBPath  string `toml:"history_db_path"`
 }
 
@@ -73,6 +75,7 @@ func DefaultConfig() Config {
 		Display:        defaultDisplay,
 		MaxTurns:       defaultMaxTurns,
 		HistoryEnabled: defaultHistoryOn,
+		Memory:         true,
 	}
 }
 
@@ -459,6 +462,7 @@ func renderConfigTOML(cfg Config) (string, error) {
 	line("browser = %s", str(cfg.Browser))
 	line("max_turns = %d", cfg.MaxTurns)
 	line("history_enabled = %t", cfg.HistoryEnabled)
+	line("memory = %t", cfg.Memory)
 	if cfg.HistoryDBPath != DefaultHistoryDBPath() {
 		line("history_db_path = %s", str(cfg.HistoryDBPath))
 	}

@@ -1,6 +1,9 @@
 package app
 
-import searchpkg "seek/internal/search"
+import (
+	historypkg "seek/internal/history"
+	searchpkg "seek/internal/search"
+)
 
 type Source struct {
 	Title  string
@@ -26,6 +29,8 @@ type Turn struct {
 	results     []searchpkg.SearchResult
 	resultsKept bool
 	reused      bool
+	// recalled are earlier saved turns sent with this one as context.
+	recalled []historypkg.SearchRecord
 }
 
 type CodeBlock struct {

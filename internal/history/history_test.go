@@ -476,3 +476,29 @@ func mustSave(t *testing.T, store *HistoryStore, record *SearchRecord) int64 {
 func int64Ptr(value int64) *int64 {
 	return &value
 }
+
+func TestRelatedMatchesAnyTermAndIgnoresSyntax(t *testing.T) {
+	store, err := NewHistoryStore(filepath.Join(t.TempDir(), "h.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	for _, q := range []string{"tokio runtime setup", "react hooks", "postgres vacuum"} {
+		if _, err := store.Save(&SearchRecord{Query: q, Response: "answer about " + q}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := store.Related([]string{"tokio", "vacuum", `"OR*`, "AND"}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("expected the two matching records, got %d", len(got))
+	}
+	if got, err := store.Related([]string{"***", ""}, 10); err != nil || got != nil {
+		t.Fatalf("terms with no word characters should match nothing, got %v %v", got, err)
+	}
+	if got, _ := store.Related([]string{"runt"}, 10); len(got) != 1 {
+		t.Fatalf("terms should match as prefixes, got %d", len(got))
+	}
+}

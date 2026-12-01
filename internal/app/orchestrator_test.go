@@ -20,7 +20,7 @@ func TestBuildMessagesIncludesHistorySearchContextAndFormat(t *testing.T) {
 		{Title: "PyTorch Transformer Tutorial", URL: "https://example.com/tutorial", Content: "PyTorch includes nn.Transformer."},
 	}
 
-	messages := buildMessages("show me a code example", results, history, nil, "learning", nil)
+	messages := buildMessages("show me a code example", results, history, nil, nil, "learning", nil)
 	if len(messages) != 4 {
 		t.Fatalf("expected 4 messages, got %d", len(messages))
 	}
@@ -98,6 +98,7 @@ func TestBuildMessagesIncludesAttachedFiles(t *testing.T) {
 		nil,
 		nil,
 		[]AttachedFile{{DisplayPath: "app.go", Language: "go", Content: "package main\nfunc main() {}\n"}},
+		nil,
 		"concise",
 		nil,
 	)

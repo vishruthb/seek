@@ -181,8 +181,14 @@ func (m *model) collectInline(flushAll bool) string {
 		if final && !state.footer {
 			if lines := m.errorLines(turn, width); len(lines) > 0 {
 				chunks = append(chunks, strings.Join(lines, "\n"))
-			} else if lines := m.sourceLines(turn, width); len(lines) > 0 {
-				chunks = append(chunks, strings.Join(lines, "\n"))
+			} else {
+				lines := m.sourceLines(turn, width)
+				if line := m.recallLine(turn, width); line != "" {
+					lines = append(lines, line)
+				}
+				if len(lines) > 0 {
+					chunks = append(chunks, strings.Join(lines, "\n"))
+				}
 			}
 			state.footer = true
 		}
@@ -240,6 +246,9 @@ func (m *model) refreshReader(forceBottom bool) {
 			}
 			if idx == m.currentTurn() && m.phase == phaseWriting {
 				lines[len(lines)-1] += m.styles.Accent.Render(" ▍")
+			}
+			if line := m.recallLine(turn, width); line != "" && (idx != m.currentTurn() || !m.busy()) {
+				lines = append(lines, "", line)
 			}
 			if errs := m.errorLines(turn, width); len(errs) > 0 {
 				lines = append(lines, "")

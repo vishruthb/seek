@@ -45,6 +45,7 @@ type (
 	searchCompleteMsg struct {
 		RequestID int
 		Results   []searchpkg.SearchResult
+		Recalled  []historypkg.SearchRecord
 		Err       error
 	}
 	tokenMsg struct {
@@ -213,6 +214,8 @@ type model struct {
 	models           []llmpkg.ModelInfo
 	modelsLoading    bool
 
+	notes []string
+
 	flashText   string
 	flashKind   string
 	flashSeq    int
@@ -255,6 +258,7 @@ func NewModelWithOptions(cfg Config, initialQuery string, searchProvider searchp
 		detectedProjectContext: cloneProjectContext(options.ProjectContext),
 	}
 	m.applyThemeStyles()
+	m.setNotes(loadNotes())
 
 	switch {
 	case len(options.ResumeRecords) > 0:

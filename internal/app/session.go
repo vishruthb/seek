@@ -74,7 +74,7 @@ func (m *model) retryLastTurn() tea.Cmd {
 // sources. A replaced turn (/retry) always searches.
 func (m *model) startTurn(turn Turn, replace bool) tea.Cmd {
 	m.stopActiveRequest()
-	turn.results, turn.resultsKept, turn.reused = nil, false, false
+	turn.results, turn.resultsKept, turn.reused, turn.recalled = nil, false, false, nil
 	if !replace {
 		if previous, ok := m.reusableTurn(turn); ok {
 			turn.results, turn.reused = previous.results, true
@@ -144,13 +144,20 @@ func (m *model) startSearch() tea.Cmd {
 		query = strings.TrimSpace(m.turns[idx].Query)
 	}
 	ctx, orchestrator, requestID := m.requestCtx, m.orchestrator, m.requestID
-	if turn := m.turns[idx]; turn.reused {
+	turn := m.turns[idx]
+	if turn.reused {
 		results := turn.results
 		return func() tea.Msg { return searchCompleteMsg{RequestID: requestID, Results: results} }
 	}
+	var store *historypkg.HistoryStore
+	if m.config.Memory && turn.PipedInput == nil {
+		store = m.historyStore
+	}
+	question, projectDir, exclude := turn.Query, m.workingDir, m.openChatHistoryIDs()
 	return func() tea.Msg {
+		recalled := recallRelated(store, question, projectDir, exclude)
 		results, err := orchestrator.Search(ctx, query)
-		return searchCompleteMsg{RequestID: requestID, Results: results, Err: err}
+		return searchCompleteMsg{RequestID: requestID, Results: results, Recalled: recalled, Err: err}
 	}
 }
 
@@ -166,6 +173,7 @@ func (m *model) handleSearchComplete(msg searchCompleteMsg) tea.Cmd {
 	results := sanitizeSearchResults(msg.Results)
 	m.turns[idx].results, m.turns[idx].resultsKept = results, true
 	m.turns[idx].Sources = sourcesFromSearchResults(results)
+	m.turns[idx].recalled = msg.Recalled
 	m.phase = phaseReading
 	m.answerAt = time.Now()
 	m.refreshReader(false)
@@ -184,6 +192,7 @@ func (m *model) startLLMStream(results []searchpkg.SearchResult) tea.Cmd {
 	turn := m.turns[idx]
 	history := m.conversationHistory()
 	attached := append([]AttachedFile(nil), turn.AttachedFiles...)
+	recalled := turn.recalled
 	piped := clonePipedInput(turn.PipedInput)
 	requestID := m.requestID
 	orchestrator := m.orchestrator
@@ -207,7 +216,7 @@ func (m *model) startLLMStream(results []searchpkg.SearchResult) tea.Cmd {
 		if piped != nil {
 			response, err = orchestrator.StreamPipedAnswer(ctx, *piped, results, onDelta)
 		} else {
-			response, err = orchestrator.StreamAnswer(ctx, turn.Query, results, history, attached, onDelta)
+			response, err = orchestrator.StreamAnswer(ctx, turn.Query, results, history, attached, recalled, onDelta)
 		}
 		if err != nil {
 			sendStreamMsg(ctx, sub, streamErrMsg{RequestID: requestID, Err: err})

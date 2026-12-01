@@ -53,6 +53,8 @@ func (m *model) inlineView() string {
 	switch m.focus {
 	case focusResume:
 		body = m.resumeRows(width, maxPickerRows)
+	case focusThreads:
+		body = m.threadRows(width, maxPickerRows)
 	case focusCodes:
 		body = m.codeRows(width, maxPickerRows)
 	case focusSettings:
@@ -98,6 +100,8 @@ func (m *model) fullscreenView() string {
 	switch {
 	case m.focus == focusResume:
 		body = indent(m.resumeRows(width-2, max(1, bodyHeight)))
+	case m.focus == focusThreads:
+		body = indent(m.threadRows(width-2, max(1, bodyHeight)))
 	case m.focus == focusCodes:
 		body = indent(m.codeRows(width-2, max(1, bodyHeight)))
 	case m.focus == focusSettings:
@@ -131,8 +135,11 @@ func (m *model) busyWithoutSources() bool { return m.phase == phaseSearching }
 
 func (m *model) headerLine(width int) string {
 	left := " " + m.styles.Accent.Render(ui.Seal) + " " + m.styles.Bold.Render("seek") + "  " + m.styles.Muted.Render(m.llmProvider.Name())
-	right := m.styles.Muted.Render(projectStackLabel(m.projectContext)) + " "
-	return joinEnds(left, right, width)
+	right := projectStackLabel(m.projectContext)
+	if label := m.threadLabel(); label != "" {
+		right = strings.TrimSpace(label + "  " + right)
+	}
+	return joinEnds(left, m.styles.Muted.Render(right)+" ", width)
 }
 
 func (m *model) emptyState(width, height int) []string {
@@ -245,6 +252,8 @@ func (m *model) idleHint() string {
 		return "1-9 or enter copy  esc back"
 	case focusResume:
 		return "enter resume  esc back"
+	case focusThreads:
+		return "enter open  n new  s side chat  x close  esc back"
 	case focusSettings:
 		return settingsHelpLine(m)
 	case focusReader:

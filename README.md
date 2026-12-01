@@ -46,6 +46,10 @@ Each question and its cited answer print into your scrollback, with the input re
 
 ![The full-screen reader showing an answer and its sources](assets/reader.png)
 
+### Quick back and forth
+
+Follow-ups carry the conversation, and short ones like "what about python?" search together with the question before them. `/new` starts a chat and keeps the open one. `/side <question>` branches a side chat that knows everything said so far, and `/back` returns. `ctrl+t` lists the session's chats.
+
 ### Pipe an error, get the fix
 
 ```bash

@@ -14,6 +14,13 @@ func (m *model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return m.toggleFullscreen()
 	case "ctrl+l":
 		return tea.ClearScreen
+	case "ctrl+t":
+		switch m.focus {
+		case focusThreads:
+			return m.closePicker()
+		case focusInput, focusReader:
+			return m.cmdThreads(nil)
+		}
 	case "ctrl+r":
 		if idx := m.currentTurn(); idx >= 0 && !m.busy() && m.turns[idx].Error != "" {
 			return m.retryLastTurn()
@@ -33,6 +40,8 @@ func (m *model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return m.handleResumeKey(msg)
 	case focusSettings:
 		return m.handleSettingsKey(msg)
+	case focusThreads:
+		return m.handleThreadsKey(msg)
 	default:
 		return m.handleReaderKey(msg)
 	}

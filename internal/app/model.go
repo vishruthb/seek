@@ -38,6 +38,7 @@ const (
 	focusCodes
 	focusResume
 	focusSettings
+	focusThreads
 )
 
 type (
@@ -81,6 +82,7 @@ type (
 	browserResultMsg struct{ Err error }
 	historySavedMsg  struct {
 		Generation int
+		Epoch      int
 		TurnIndex  int
 		ID         int64
 		Err        error
@@ -149,7 +151,19 @@ type model struct {
 	turns      []Turn
 	printed    []printState
 	printedAny bool
+	// generation is the open chat's id. A save that finishes after a
+	// switch finds its chat by it.
 	generation int
+	// historyEpoch changes when history is cleared, so a save that was in
+	// flight does not hand back an id that no longer exists.
+	historyEpoch int
+
+	// threads are the chats kept aside, newest first; side is set when the
+	// open chat is a side chat.
+	threads        []thread
+	threadSeq      int
+	side           *sideChat
+	threadIndexSel int
 
 	startupQuery      string
 	initialPipedInput *PipedInput
@@ -321,8 +335,19 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.commitInline()
 
 	case historySavedMsg:
-		if msg.Err == nil && msg.Generation == m.generation && msg.TurnIndex >= 0 && msg.TurnIndex < len(m.turns) {
-			m.turns[msg.TurnIndex].HistoryID = int64Ptr(msg.ID)
+		if msg.Err != nil || msg.Epoch != m.historyEpoch {
+			return m, nil
+		}
+		turns := m.turns
+		if msg.Generation != m.generation {
+			i := m.threadIndex(msg.Generation)
+			if i < 0 {
+				return m, nil
+			}
+			turns = m.threads[i].turns
+		}
+		if msg.TurnIndex >= 0 && msg.TurnIndex < len(turns) {
+			turns[msg.TurnIndex].HistoryID = int64Ptr(msg.ID)
 		}
 		return m, nil
 

@@ -136,11 +136,10 @@ func contextualSearchQuery(previous Turn, query string) string {
 // previous one, if it was answered and its search results are still in
 // memory. A chat reopened from history has none, so it searches.
 func (m *model) reusableTurn(turn Turn) (Turn, bool) {
-	idx := len(m.turns) - 1
-	if idx < 0 || m.orchestrator == nil || !m.orchestrator.WebSearchEnabled() || turn.PipedInput != nil || len(turn.AttachedFiles) > 0 || !refersToLastAnswer(turn.Query) {
+	previous, ok := m.priorTurn(len(m.turns) - 1)
+	if !ok || m.orchestrator == nil || !m.orchestrator.WebSearchEnabled() || turn.PipedInput != nil || len(turn.AttachedFiles) > 0 || !refersToLastAnswer(turn.Query) {
 		return Turn{}, false
 	}
-	previous := m.turns[idx]
 	if previous.Error != "" || strings.TrimSpace(previous.Response) == "" || !previous.resultsKept {
 		return Turn{}, false
 	}

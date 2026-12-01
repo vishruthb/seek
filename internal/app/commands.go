@@ -63,7 +63,10 @@ func options(values ...string) func(*model) []suggestion {
 // show them.
 func slashCommands() []slashCommand {
 	return []slashCommand{
-		{Name: "new", Usage: "/new", Description: "start a new chat", Run: (*model).cmdNew},
+		{Name: "new", Usage: "/new", Description: "start a new chat; the open one is kept", Run: (*model).cmdNew},
+		{Name: "side", Usage: "/side [question]", Description: "branch a side chat that keeps this chat's context", Run: (*model).cmdSide},
+		{Name: "back", Usage: "/back", Description: "return from a side chat, or to the last chat", Run: (*model).cmdBack},
+		{Name: "chats", Usage: "/chats", Description: "switch between this session's chats (ctrl+t)", Run: (*model).cmdThreads},
 		{Name: "resume", Usage: "/resume [id]", Description: "continue a saved chat", Run: (*model).cmdResume},
 		{Name: "settings", Usage: "/settings", Description: "change and save your defaults", Run: (*model).cmdSettings},
 		{Name: "provider", Usage: "/provider <name> [model]", Description: "switch model provider and save it", Args: providerOptions, Run: (*model).cmdProvider},
@@ -91,7 +94,7 @@ func slashCommands() []slashCommand {
 	}
 }
 
-var commandAliases = map[string]string{"status": "show", "quit": "exit", "fullscreen": "full"}
+var commandAliases = map[string]string{"status": "show", "quit": "exit", "fullscreen": "full", "threads": "chats", "fork": "side", "btw": "side"}
 
 func lookupCommand(name string) (slashCommand, bool) {
 	name = strings.ToLower(name)
@@ -121,21 +124,6 @@ func (m *model) runSlashCommand(raw string) tea.Cmd {
 func (m *model) usage(command string) tea.Cmd {
 	c, _ := lookupCommand(command)
 	return m.flash("Usage: "+c.Usage, "error")
-}
-
-func (m *model) cmdNew(args []string) tea.Cmd {
-	m.stopActiveRequest()
-	m.turns, m.printed = nil, nil
-	m.generation++
-	m.overlay, m.lastTiming = "", SearchTiming{}
-	m.initialPipedInput, m.pipedExpanded = nil, false
-	m.findQuery, m.findMatches = "", nil
-	m.reader.SetLines(nil)
-	var cmd tea.Cmd
-	if !m.fullscreen && m.printedAny {
-		cmd = tea.Println("\n" + m.styles.Rule(min(m.inlineWidth(), 24)))
-	}
-	return tea.Batch(cmd, m.focusInput(), m.flash("New chat", "success"))
 }
 
 func (m *model) cmdResume(args []string) tea.Cmd {
@@ -170,15 +158,17 @@ func (m *model) resumeHistoryRecords(records []historypkg.SearchRecord) tea.Cmd 
 	if len(records) == 0 {
 		return m.flash("Nothing to resume", "warning")
 	}
-	m.stopActiveRequest()
+	if cmd := m.switchBlocked(); cmd != nil {
+		return cmd
+	}
+	m.stashThread()
+	m.openFreshThread(nil)
 	workingDir, ctx := resolveSessionProjectContext(m.workingDir, &records[len(records)-1])
 	m.workingDir = workingDir
 	m.projectContext = cloneProjectContext(ctx)
 	m.detectedProjectContext = cloneProjectContext(ctx)
 	m.orchestrator.projectContext = m.projectContext
-	m.generation++
 	m.loadHistoryRecords(records)
-	m.overlay, m.initialPipedInput = "", nil
 	label := "turn"
 	if len(records) != 1 {
 		label = "turns"
@@ -480,10 +470,22 @@ func (m *model) cmdClearHistory(args []string) tea.Cmd {
 	if err != nil {
 		return m.flash("Clear history failed: "+err.Error(), "error")
 	}
-	for i := range m.turns {
-		m.turns[i].HistoryID = nil
+	forget := func(turns []Turn) {
+		for i := range turns {
+			turns[i].HistoryID = nil
+		}
 	}
-	m.generation++
+	forget(m.turns)
+	if m.side != nil {
+		forget(m.side.turns)
+	}
+	for _, t := range m.threads {
+		forget(t.turns)
+		if t.side != nil {
+			forget(t.side.turns)
+		}
+	}
+	m.historyEpoch++
 	return m.showOverlay(historyClearMarkdown(deleted))
 }
 
@@ -503,6 +505,7 @@ func (m *model) cmdHelp(args []string) tea.Cmd {
 		{"@[file]", "attach a local file"},
 		{"↑", "edit the last question"},
 		{"esc", "stop an answer, or clear the input"},
+		{"ctrl+t", "switch chats; /new and /side start one"},
 		{"ctrl+o", "full screen; ↑↓ and pgup/pgdn scroll there, tab lists sources, esc gives reader keys"},
 		{"ctrl+r", "retry after an error"},
 		{"ctrl+c", "quit"},

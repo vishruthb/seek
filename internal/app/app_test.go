@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/charmbracelet/bubbles/cursor"
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
@@ -73,6 +75,11 @@ func newTestModel(t *testing.T, cfg Config, search *fakeSearchProvider, llm *fak
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
 	m := NewModelWithOptions(cfg, "", search, llm, opts)
+	// A blinking cursor's focus command sleeps half a second; drive runs
+	// commands synchronously.
+	for _, input := range []*textinput.Model{&m.input, &m.find, &m.edit} {
+		input.Cursor.SetMode(cursor.CursorStatic)
+	}
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	return m
 }
@@ -124,7 +131,7 @@ func ask(t *testing.T, m *model, query string) string {
 
 func TestQueryLifecycleKeepsSourcesSeparateAndCarriesHistory(t *testing.T) {
 	search := &fakeSearchProvider{results: map[string][]searchpkg.SearchResult{
-		"what is a transformer":      {{Title: "Attention Is All You Need", URL: "https://example.com/paper", Content: "Transformers use self-attention.", Score: 0.9}},
+		"what is a transformer":                            {{Title: "Attention Is All You Need", URL: "https://example.com/paper", Content: "Transformers use self-attention.", Score: 0.9}},
 		"what is a transformer what about attention heads": {{Title: "Attention Heads", URL: "https://example.com/heads", Content: "Heads attend.", Score: 0.8}},
 	}}
 	llm := &fakeLLMProvider{name: "fake/model", responses: map[string]string{

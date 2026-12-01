@@ -30,7 +30,7 @@ func (m *model) beginQuery(query string) tea.Cmd {
 		Query:         query,
 		SearchQuery:   effectiveSearchQuery(query, searchQuery, attached),
 		AttachedFiles: attached,
-		IsFollowUp:    len(m.turns) > 0,
+		IsFollowUp:    len(m.turns) > 0 || m.side != nil,
 	}, false)
 }
 
@@ -46,7 +46,7 @@ func (m *model) beginPipedQuery(input PipedInput) tea.Cmd {
 		Query:       pipedDisplayQuery(input),
 		SearchQuery: pipedEffectiveSearchQuery(input),
 		PipedInput:  clonePipedInput(&input),
-		IsFollowUp:  len(m.turns) > 0,
+		IsFollowUp:  len(m.turns) > 0 || m.side != nil,
 	}, false)
 }
 
@@ -113,10 +113,11 @@ func (m *model) turnBefore(replace bool) (Turn, bool) {
 	if replace {
 		idx--
 	}
-	if idx < 0 || strings.TrimSpace(m.turns[idx].Response) == "" {
+	turn, ok := m.priorTurn(idx)
+	if !ok || strings.TrimSpace(turn.Response) == "" {
 		return Turn{}, false
 	}
-	return m.turns[idx], true
+	return turn, true
 }
 
 // rewarm reopens the search and model connections in the background when
@@ -301,12 +302,17 @@ func (m *model) finishRequest() {
 	m.renderDirty = true
 }
 
+// conversationHistory is the turns before the current one, a side chat's
+// branched-from turns first, capped at max_turns.
 func (m *model) conversationHistory() []llmpkg.Message {
 	idx := m.currentTurn()
+	var earlier []Turn
+	if m.side != nil {
+		earlier = append(earlier, m.side.turns...)
+	}
+	earlier = append(earlier, m.turns[:max(0, idx)]...)
 	history := make([]llmpkg.Message, 0)
-	start := max(0, idx-m.config.MaxTurns)
-	for i := start; i < idx; i++ {
-		turn := m.turns[i]
+	for _, turn := range earlier[max(0, len(earlier)-m.config.MaxTurns):] {
 		content := turn.Query
 		if turn.PipedInput != nil {
 			content = strings.TrimSpace(buildPipedUserContent(*turn.PipedInput, nil))
@@ -337,6 +343,9 @@ func (m *model) saveTurnToHistoryCmd(idx int) tea.Cmd {
 				break
 			}
 		}
+		if parentID == nil {
+			parentID = m.branchHistoryID()
+		}
 	}
 	record := &historypkg.SearchRecord{
 		Query:        turn.Query,
@@ -352,10 +361,10 @@ func (m *model) saveTurnToHistoryCmd(idx int) tea.Cmd {
 		IsFollowUp:   turn.IsFollowUp,
 		ParentID:     parentID,
 	}
-	store, generation := m.historyStore, m.generation
+	store, generation, epoch := m.historyStore, m.generation, m.historyEpoch
 	return func() tea.Msg {
 		id, err := store.Save(record)
-		return historySavedMsg{Generation: generation, TurnIndex: idx, ID: id, Err: err}
+		return historySavedMsg{Generation: generation, Epoch: epoch, TurnIndex: idx, ID: id, Err: err}
 	}
 }
 

@@ -9,7 +9,19 @@ import (
 func (m *model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	switch msg.String() {
 	case "ctrl+c":
+		// Stop an answer, then clear the input, then quit.
+		switch {
+		case m.busy():
+			m.stopActiveRequest()
+			m.refreshReader(false)
+			return m.commitInline()
+		case m.focus == focusInput && m.input.Value() != "":
+			m.setInput("")
+			return nil
+		}
 		return m.quit()
+	case "ctrl+y":
+		return m.copyAnswer()
 	case "ctrl+o":
 		return m.toggleFullscreen()
 	case "ctrl+l":
@@ -116,6 +128,12 @@ func (m *model) handleInputKey(msg tea.KeyMsg) tea.Cmd {
 			m.input.Blur()
 		}
 		return nil
+	case "ctrl+p", "ctrl+n":
+		step := map[string]int{"ctrl+p": -1, "ctrl+n": 1}[key]
+		if !m.stepAsked(step) && step < 0 {
+			return m.flash("No earlier questions", "warning")
+		}
+		return nil
 	case "up", "down", "pgup", "pgdown":
 		// Full screen: the arrows scroll the answer while the input keeps
 		// focus. Terminals send the mouse wheel as arrows there too.
@@ -123,9 +141,11 @@ func (m *model) handleInputKey(msg tea.KeyMsg) tea.Cmd {
 			m.scrollReader(map[string]int{"up": -1, "down": 1, "pgup": -m.halfPage(), "pgdown": m.halfPage()}[key])
 			return nil
 		}
-		if key == "up" && strings.TrimSpace(m.input.Value()) == "" && len(m.turns) > 0 {
-			m.setInput(m.turns[m.currentTurn()].Query)
-			m.input.CursorEnd()
+		// Inline: the arrows walk through earlier questions, like a shell.
+		if key == "up" && (m.input.Value() == "" || m.browsingAsked()) {
+			m.stepAsked(-1)
+		} else if key == "down" && m.browsingAsked() {
+			m.stepAsked(1)
 		}
 		return nil
 	case "ctrl+d", "ctrl+u":
@@ -158,18 +178,26 @@ func (m *model) handleInputKey(msg tea.KeyMsg) tea.Cmd {
 		case strings.HasPrefix(query, "/"):
 			m.setInput("")
 			return m.runSlashCommand(query)
-		case m.busy():
-			return m.flash("Still answering. Press esc to stop it.", "warning")
 		}
 		if _, _, err := prepareAttachedFiles(query, m.workingDir); err != nil {
 			return m.flash("Attachment failed: "+err.Error(), "error")
 		}
 		m.setInput("")
+		m.rememberAsked(query)
+		if m.busy() {
+			// Asked while an answer streams: it goes next.
+			m.queued = query
+			return m.flash("Asks when this answer finishes. esc stops the answer", "success")
+		}
 		return m.beginQuery(query)
 	}
 
 	var cmd tea.Cmd
+	before := m.input.Value()
 	m.input, cmd = m.input.Update(msg)
+	if m.input.Value() != before {
+		m.askedPos = -1
+	}
 	m.refreshSuggestions()
 	return tea.Batch(cmd, m.modelsNeeded())
 }

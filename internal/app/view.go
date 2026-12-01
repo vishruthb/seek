@@ -167,6 +167,9 @@ func (m *model) sourcePanel(idx, width, rows int) []string {
 // footerLines is the input (when focused), then suggestions or the status.
 func (m *model) footerLines(width int) []string {
 	var lines []string
+	if m.queued != "" {
+		lines = append(lines, m.styles.Muted.Render(ui.Truncate("next › "+sanitizeInlineText(m.queued), width)))
+	}
 	switch m.focus {
 	case focusInput:
 		lines = append(lines, m.input.View())

@@ -504,14 +504,15 @@ func (m *model) cmdHelp(args []string) tea.Cmd {
 	}
 	b.WriteString("\n## Keys\n\n| Key | |\n| --- | --- |\n")
 	for _, row := range [][2]string{
-		{"enter", "ask, or ask a follow-up"},
+		{"enter", "ask, or ask a follow-up; while an answer streams, ask next"},
 		{"@[file]", "attach a local file"},
-		{"↑", "edit the last question"},
+		{"↑ ↓", "earlier questions (ctrl+p ctrl+n in full screen)"},
 		{"esc", "stop an answer, or clear the input"},
+		{"ctrl+y", "copy the last answer"},
 		{"ctrl+t", "switch chats; /new and /side start one"},
 		{"ctrl+o", "full screen; ↑↓ and pgup/pgdn scroll there, tab lists sources, esc gives reader keys"},
 		{"ctrl+r", "retry after an error"},
-		{"ctrl+c", "quit"},
+		{"ctrl+c", "stop an answer, clear the input, or quit"},
 	} {
 		fmt.Fprintf(&b, "| `%s` | %s |\n", row[0], row[1])
 	}

@@ -216,6 +216,17 @@ type model struct {
 
 	notes []string
 
+	// asked is this session's questions, oldest first, with saved ones
+	// from earlier sessions before them once ↑ first needs them. askedPos
+	// is the one in the input while browsing them, or -1; askedDraft is
+	// what was typed before browsing began.
+	asked       []string
+	askedLoaded bool
+	askedPos    int
+	askedDraft  string
+	// queued is a question asked while an answer streamed.
+	queued string
+
 	flashText   string
 	flashKind   string
 	flashSeq    int
@@ -252,6 +263,7 @@ func NewModelWithOptions(cfg Config, initialQuery string, searchProvider searchp
 		initialPipedInput:      clonePipedInput(options.PipedInput),
 		resumeCandidates:       append([]historypkg.SearchRecord(nil), options.ResumePicker...),
 		autoScroll:             true,
+		askedPos:               -1,
 		printOnExit:            cfg.PrintOnExit,
 		workingDir:             strings.TrimSpace(options.WorkingDir),
 		projectContext:         projectContext,

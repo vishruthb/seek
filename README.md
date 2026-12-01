@@ -48,7 +48,7 @@ Each question and its cited answer print into your scrollback, with the input re
 
 ### Quick back and forth
 
-Follow-ups carry the conversation, and short ones like "what about python?" search together with the question before them. `/new` starts a chat and keeps the open one. `/side <question>` branches a side chat that knows everything said so far, and `/back` returns. `ctrl+t` lists the session's chats.
+Press enter while an answer streams and the question goes next. `↑` brings back earlier questions, `ctrl+y` copies the last answer, and `ctrl+c` stops an answer before it quits. Follow-ups carry the conversation, and short ones like "what about python?" search together with the question before them. `/new` starts a chat and keeps the open one. `/side <question>` branches a side chat that knows everything said so far, and `/back` returns. `ctrl+t` lists the session's chats.
 
 Seek also remembers across sessions. `/remember I use fish and pnpm` keeps a note that goes with every question, and a question that matches an earlier saved chat brings that answer along as context, listed under the sources. `/memory` shows both; `/settings` turns recall off.
 

@@ -21,6 +21,7 @@ func (m *model) beginQuery(query string) tea.Cmd {
 	if query == "" {
 		return nil
 	}
+	m.rememberAsked(query)
 	searchQuery, attached, err := prepareAttachedFiles(query, m.workingDir)
 	if err != nil {
 		m.focus = focusInput
@@ -275,6 +276,11 @@ func (m *model) completeTurn() tea.Cmd {
 	m.recordUsage(true)
 	m.finishRequest()
 	m.refreshReader(m.autoScroll)
+	if next := m.queued; next != "" {
+		// The answer prints before the queued question starts.
+		m.queued = ""
+		return tea.Batch(tea.Sequence(m.commitInline(), emitQuery(next)), m.saveTurnToHistoryCmd(idx))
+	}
 	return tea.Batch(m.commitInline(), m.saveTurnToHistoryCmd(idx))
 }
 
@@ -285,6 +291,7 @@ func (m *model) failTurn(err error) tea.Cmd {
 	if idx >= 0 {
 		m.turns[idx].Error = friendlyError(err, m.config)
 	}
+	m.unqueue()
 	m.refreshReader(false)
 	return m.commitInline()
 }
@@ -299,7 +306,18 @@ func (m *model) stopActiveRequest() {
 			m.turns[idx].Error = "Stopped."
 		}
 	}
+	m.unqueue()
 	m.finishRequest()
+}
+
+// unqueue hands a queued question back when its turn will not come: into
+// the input if it is empty; it is in the ↑ list either way.
+func (m *model) unqueue() {
+	if m.queued != "" && m.input.Value() == "" {
+		m.setInput(m.queued)
+		m.input.CursorEnd()
+	}
+	m.queued = ""
 }
 
 func (m *model) finishRequest() {

@@ -29,11 +29,17 @@ Enter
 Sleep 16s
 Screenshot poster.png
 
+# A free model can refuse a second request that follows too soon, so the
+# wait for its limit to reset happens off camera.
+Hide
+Sleep 50s
+Show
+
 # A follow-up that reshapes the answer reuses its sources.
 Type "make that shorter"
 Sleep 400ms
 Enter
-Sleep 11s
+Sleep 13s
 
 # The full-screen reader.
 Ctrl+O

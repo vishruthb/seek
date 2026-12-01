@@ -184,13 +184,8 @@ func (m *model) resumeHistoryRecords(records []historypkg.SearchRecord) tea.Cmd 
 		label = "turns"
 	}
 	cmds := []tea.Cmd{m.flash(fmt.Sprintf("Resumed %d saved %s", len(records), label), "success")}
-	if m.fullscreen {
-		m.focus = focusReader
-		m.input.Blur()
-	} else {
-		cmds = append(cmds, m.input.Focus())
-		m.focus = focusInput
-	}
+	m.focus = focusInput
+	cmds = append(cmds, m.input.Focus())
 	m.refreshReader(true)
 	return tea.Batch(append(cmds, m.commitInline())...)
 }
@@ -508,7 +503,7 @@ func (m *model) cmdHelp(args []string) tea.Cmd {
 		{"@[file]", "attach a local file"},
 		{"↑", "edit the last question"},
 		{"esc", "stop an answer, or clear the input"},
-		{"ctrl+o", "full-screen reader"},
+		{"ctrl+o", "full screen; ↑↓ and pgup/pgdn scroll there, tab lists sources, esc gives reader keys"},
 		{"ctrl+r", "retry after an error"},
 		{"ctrl+c", "quit"},
 	} {
@@ -522,8 +517,6 @@ func (m *model) cmdHelp(args []string) tea.Cmd {
 func (m *model) showOverlay(markdown string) tea.Cmd {
 	m.overlay = strings.TrimSpace(markdown)
 	if m.fullscreen {
-		m.focus = focusReader
-		m.input.Blur()
 		m.refreshReader(false)
 		m.reader.Top()
 		return nil

@@ -42,7 +42,7 @@ To save a setup, run `seek --setup`. Inside Seek, `/settings` changes your defau
 
 Each question and its cited answer print into your scrollback, with the input ready for a follow-up. Everything is still there after you quit.
 
-`ctrl+o` opens a full-screen reader with sources and find. `q` goes back.
+`ctrl+o` switches to full screen. The input stays ready for the next question while `↑`/`↓` and `pgup`/`pgdn` scroll the answer and `tab` lists sources. `esc` gives single-letter keys for find and copy. `ctrl+o` goes back.
 
 ![The full-screen reader showing an answer and its sources](assets/reader.png)
 

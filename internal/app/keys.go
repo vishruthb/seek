@@ -57,10 +57,6 @@ func (m *model) toggleFullscreen() tea.Cmd {
 	m.fullscreen = !m.fullscreen
 	m.overlay = ""
 	if m.fullscreen {
-		if len(m.turns) > 0 && m.focus == focusInput && strings.TrimSpace(m.input.Value()) == "" {
-			m.focus = focusReader
-			m.input.Blur()
-		}
 		m.refreshReader(true)
 		if !m.busy() {
 			m.reader.offset = m.lastTurnLine
@@ -103,20 +99,47 @@ func (m *model) handleInputKey(msg tea.KeyMsg) tea.Cmd {
 			return m.commitInline()
 		case strings.TrimSpace(m.input.Value()) != "":
 			m.setInput("")
+		case m.overlay != "":
+			m.overlay = ""
+			m.refreshReader(false)
 		case m.fullscreen && len(m.turns) > 0:
 			m.focus = focusReader
 			m.input.Blur()
 		}
 		return nil
-	case "up":
-		if strings.TrimSpace(m.input.Value()) == "" && len(m.turns) > 0 {
+	case "up", "down", "pgup", "pgdown":
+		// Full screen: the arrows scroll the answer while the input keeps
+		// focus. Terminals send the mouse wheel as arrows there too.
+		if m.fullscreen {
+			m.scrollReader(map[string]int{"up": -1, "down": 1, "pgup": -m.halfPage(), "pgdown": m.halfPage()}[key])
+			return nil
+		}
+		if key == "up" && strings.TrimSpace(m.input.Value()) == "" && len(m.turns) > 0 {
 			m.setInput(m.turns[m.currentTurn()].Query)
 			m.input.CursorEnd()
 		}
 		return nil
-	case "ctrl+d":
+	case "ctrl+d", "ctrl+u":
 		if m.input.Value() == "" {
-			return m.quit()
+			if m.fullscreen {
+				step := m.halfPage()
+				if key == "ctrl+u" {
+					step = -step
+				}
+				m.scrollReader(step)
+				return nil
+			}
+			if key == "ctrl+d" {
+				return m.quit()
+			}
+		}
+	case "tab":
+		if m.fullscreen && m.input.Value() == "" && m.overlay == "" {
+			if idx := m.currentTurn(); idx >= 0 && len(m.turns[idx].Sources) > 0 {
+				m.input.Blur()
+				m.sourcesReturn, m.focus = focusInput, focusSources
+			}
+			return nil
 		}
 	case "enter":
 		query := strings.TrimSpace(m.input.Value())
@@ -133,10 +156,6 @@ func (m *model) handleInputKey(msg tea.KeyMsg) tea.Cmd {
 			return m.flash("Attachment failed: "+err.Error(), "error")
 		}
 		m.setInput("")
-		if m.fullscreen {
-			m.focus = focusReader
-			m.input.Blur()
-		}
 		return m.beginQuery(query)
 	}
 
@@ -158,8 +177,24 @@ func (m *model) focusInput() tea.Cmd {
 	return m.input.Focus()
 }
 
+// halfPage is how far page keys move the reader.
+func (m *model) halfPage() int { return max(1, m.reader.height/2) }
+
+// scrollReader moves the full-screen reader and follows new output again
+// once it is back at the bottom.
+func (m *model) scrollReader(n int) {
+	m.reader.Scroll(n)
+	m.autoScroll = m.reader.AtBottom()
+	if m.autoScroll {
+		m.newContent = false
+	}
+}
+
+// handleReaderKey handles reader mode, which esc opens from the full-screen
+// input: single-letter keys for scrolling, find and copying. Any other
+// letter goes back to the input and is typed there.
 func (m *model) handleReaderKey(msg tea.KeyMsg) tea.Cmd {
-	page := max(1, m.reader.height/2)
+	page := m.halfPage()
 	switch msg.String() {
 	case "q", "esc":
 		if m.overlay != "" {
@@ -171,6 +206,9 @@ func (m *model) handleReaderKey(msg tea.KeyMsg) tea.Cmd {
 			m.stopActiveRequest()
 			m.refreshReader(false)
 			return nil
+		}
+		if msg.String() == "esc" {
+			return m.focusInput()
 		}
 		return m.leaveOrQuit()
 	case "j", "down":
@@ -187,7 +225,7 @@ func (m *model) handleReaderKey(msg tea.KeyMsg) tea.Cmd {
 		m.reader.Bottom()
 	case "tab":
 		if idx := m.currentTurn(); idx >= 0 && len(m.turns[idx].Sources) > 0 {
-			m.focus = focusSources
+			m.sourcesReturn, m.focus = focusReader, focusSources
 		}
 		return nil
 	case "f", "i", "enter":
@@ -229,6 +267,9 @@ func (m *model) handleReaderKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	default:
+		if msg.Type == tea.KeyRunes && !msg.Alt {
+			return tea.Batch(m.focusInput(), m.handleInputKey(msg))
+		}
 		return nil
 	}
 	m.autoScroll = m.reader.AtBottom()
@@ -272,16 +313,24 @@ func (m *model) jumpToFindMatch() {
 	m.autoScroll = m.reader.AtBottom()
 }
 
+// leaveSources returns to where the source list was opened from.
+func (m *model) leaveSources() tea.Cmd {
+	if m.sourcesReturn == focusInput {
+		return m.focusInput()
+	}
+	m.focus = focusReader
+	return nil
+}
+
 func (m *model) handleSourcesKey(msg tea.KeyMsg) tea.Cmd {
 	idx := m.currentTurn()
 	if idx < 0 || len(m.turns[idx].Sources) == 0 {
-		m.focus = focusReader
-		return nil
+		return m.leaveSources()
 	}
 	sources := m.turns[idx].Sources
 	switch msg.String() {
 	case "tab", "esc", "q":
-		m.focus = focusReader
+		return m.leaveSources()
 	case "j", "down":
 		m.sourceIndex = min(m.sourceIndex+1, len(sources)-1)
 	case "k", "up":
@@ -317,10 +366,6 @@ func (m *model) openCodePicker() tea.Cmd {
 }
 
 func (m *model) closePicker() tea.Cmd {
-	if m.fullscreen && len(m.turns) > 0 {
-		m.focus = focusReader
-		return nil
-	}
 	m.focus = focusInput
 	return m.input.Focus()
 }

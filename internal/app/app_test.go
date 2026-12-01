@@ -249,13 +249,22 @@ func TestFullscreenToggleAndReaderKeys(t *testing.T) {
 	m := newTestModel(t, DefaultConfig(), &fakeSearchProvider{}, llm, ModelOptions{})
 	ask(t, m, "q")
 	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyCtrlO}))
-	if !m.fullscreen || m.focus != focusReader || len(m.reader.lines) == 0 {
-		t.Fatalf("expected full-screen reader, got fullscreen=%v focus=%v", m.fullscreen, m.focus)
+	if !m.fullscreen || m.focus != focusInput || len(m.reader.lines) == 0 {
+		t.Fatalf("expected full screen with the input focused, got fullscreen=%v focus=%v", m.fullscreen, m.focus)
 	}
 	assertViewFits(t, m.View(), m.width, m.height)
 	m.reader.Top()
+	m.handleKey(tea.KeyMsg{Type: tea.KeyDown})
+	if m.reader.offset != 1 || m.input.Value() != "" {
+		t.Fatalf("expected down to scroll the reader, offset=%d input=%q", m.reader.offset, m.input.Value())
+	}
+	// esc opens reader mode, where single letters scroll.
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.focus != focusReader {
+		t.Fatalf("expected esc on an empty input to open reader mode, focus=%v", m.focus)
+	}
 	m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'j'}})
-	if m.reader.offset != 1 {
+	if m.reader.offset != 2 {
 		t.Fatalf("expected j to scroll, offset=%d", m.reader.offset)
 	}
 	drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}}))

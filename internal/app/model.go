@@ -179,8 +179,10 @@ type model struct {
 	findMatches []int
 	findIndex   int
 	sourceIndex int
-	codeBlocks  []CodeBlock
-	codeIndex   int
+	// sourcesReturn is the focus the source list goes back to.
+	sourcesReturn focus
+	codeBlocks    []CodeBlock
+	codeIndex     int
 
 	resumeCandidates []historypkg.SearchRecord
 	resumeIndex      int
@@ -247,9 +249,6 @@ func NewModelWithOptions(cfg Config, initialQuery string, searchProvider searchp
 		m.loadHistoryRecords([]historypkg.SearchRecord{*options.OpenRecord})
 	case options.ResumePicker != nil:
 		m.focus = focusResume
-	}
-	if len(m.turns) > 0 && m.fullscreen {
-		m.focus = focusReader
 	}
 	return m
 }

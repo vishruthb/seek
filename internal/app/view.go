@@ -195,8 +195,15 @@ func (m *model) statusLine(width int) string {
 	if stack := projectStackLabel(m.projectContext); stack != "" && !m.fullscreen {
 		right += "  " + stack
 	}
-	if !m.fullscreen && m.focus == focusInput && !m.busy() && len(m.turns) > 0 && m.flashText == "" {
-		right = "ctrl+o full screen  " + right
+	if m.focus == focusInput && !m.busy() && len(m.turns) > 0 && m.flashText == "" {
+		if m.fullscreen {
+			right = "↑↓ scroll  esc reader"
+			if len(m.turns[m.currentTurn()].Sources) > 0 {
+				right = "↑↓ scroll  tab sources  esc reader"
+			}
+		} else {
+			right = "ctrl+o full screen  " + right
+		}
 	}
 	return joinEnds(left, m.styles.Muted.Render(right), width)
 }
@@ -244,7 +251,7 @@ func (m *model) idleHint() string {
 		if m.overlay != "" {
 			return "esc back"
 		}
-		hint := "j/k scroll  tab sources  f ask  / find  y copy  Y code"
+		hint := "j/k scroll  tab sources  / find  y copy  Y code  esc ask"
 		if m.hasPipedInput() {
 			hint += "  e input"
 		}

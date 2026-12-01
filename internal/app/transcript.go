@@ -99,11 +99,7 @@ func (m *model) errorLines(turn Turn, width int) []string {
 	for i, line := range lines {
 		lines[i] = m.styles.Error.Render(line)
 	}
-	hint := "ctrl+r to retry"
-	if m.fullscreen {
-		hint = "r to retry"
-	}
-	return append(lines, m.styles.Muted.Render(hint))
+	return append(lines, m.styles.Muted.Render("ctrl+r to retry"))
 }
 
 func (m *model) sourceLines(turn Turn, width int) []string {

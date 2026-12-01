@@ -23,7 +23,7 @@ import (
 // Build information. Release builds set these with
 // -ldflags "-X seek/internal/app.version=...".
 var (
-	version = "v2.0.0"
+	version = "v2.0.1"
 	commit  = "none"
 	date    = "unknown"
 )

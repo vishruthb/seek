@@ -86,7 +86,7 @@ func TestSideChatCarriesContextAndBackReturns(t *testing.T) {
 	if m.side == nil || len(m.turns) != 1 || m.turns[0].Response != "yes" {
 		t.Fatalf("expected a side chat with one answered turn, got side=%v turns=%v", m.side != nil, queries(m.turns))
 	}
-	if marker, question := strings.Index(printed, "↳ side chat from “rust async runtimes”"), strings.Index(printed, "› is it thread safe"); marker < 0 || question < marker {
+	if marker, question := strings.Index(printed, "Side chat from “rust async runtimes”"), strings.Index(printed, "› is it thread safe"); marker < 0 || question < marker {
 		t.Fatalf("the side chat marker should print before its question:\n%s", printed)
 	}
 	sent := messagesText(llm.calls[len(llm.calls)-1])

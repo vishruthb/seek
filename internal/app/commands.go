@@ -63,13 +63,13 @@ func options(values ...string) func(*model) []suggestion {
 // show them.
 func slashCommands() []slashCommand {
 	return []slashCommand{
-		{Name: "new", Usage: "/new", Description: "start a new chat; the open one is kept", Run: (*model).cmdNew},
+		{Name: "new", Usage: "/new", Description: "start a new chat and keep this one", Run: (*model).cmdNew},
 		{Name: "side", Usage: "/side [question]", Description: "branch a side chat that keeps this chat's context", Run: (*model).cmdSide},
 		{Name: "back", Usage: "/back", Description: "return from a side chat, or to the last chat", Run: (*model).cmdBack},
 		{Name: "chats", Usage: "/chats", Description: "switch between this session's chats (ctrl+t)", Run: (*model).cmdThreads},
 		{Name: "resume", Usage: "/resume [id]", Description: "continue a saved chat", Run: (*model).cmdResume},
 		{Name: "remember", Usage: "/remember <note>", Description: "keep a note that goes with every question", Run: (*model).cmdRemember},
-		{Name: "memory", Usage: "/memory", Description: "list notes and how earlier chats are recalled", Run: (*model).cmdMemory},
+		{Name: "memory", Usage: "/memory", Description: "show notes and whether recall is on", Run: (*model).cmdMemory},
 		{Name: "forget", Usage: "/forget <n>|all", Description: "drop a note", Run: (*model).cmdForget},
 		{Name: "settings", Usage: "/settings", Description: "change and save your defaults", Run: (*model).cmdSettings},
 		{Name: "provider", Usage: "/provider <name> [model]", Description: "switch model provider and save it", Args: providerOptions, Run: (*model).cmdProvider},
@@ -505,13 +505,15 @@ func (m *model) cmdHelp(args []string) tea.Cmd {
 	}
 	b.WriteString("\n## Keys\n\n| Key | |\n| --- | --- |\n")
 	for _, row := range [][2]string{
-		{"enter", "ask, or ask a follow-up; while an answer streams, ask next"},
+		{"enter", "ask, or ask next while an answer streams"},
 		{"@[file]", "attach a local file"},
 		{"↑ ↓", "earlier questions (ctrl+p ctrl+n in full screen)"},
-		{"esc", "stop an answer, or clear the input"},
+		{"esc", "stop an answer, clear the input, or browse the answer in full screen"},
 		{"ctrl+y", "copy the last answer"},
-		{"ctrl+t", "switch chats; /new and /side start one"},
-		{"ctrl+o", "full screen; ↑↓ and pgup/pgdn scroll there, tab lists sources, esc gives reader keys"},
+		{"ctrl+t", "switch chats"},
+		{"ctrl+o", "full screen"},
+		{"pgup pgdn", "scroll the answer in full screen"},
+		{"tab", "list sources in full screen"},
 		{"ctrl+r", "retry after an error"},
 		{"ctrl+c", "stop an answer, clear the input, or quit"},
 	} {

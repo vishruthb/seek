@@ -191,9 +191,9 @@ func (m *model) handleInputKey(msg tea.KeyMsg) tea.Cmd {
 		m.setInput("")
 		m.rememberAsked(query)
 		if m.busy() {
-			// Asked while an answer streams: it goes next.
+			// Asked while an answer streams: it goes next, shown as "next ›".
 			m.queued = query
-			return m.flash("Asks when this answer finishes. esc stops the answer", "success")
+			return nil
 		}
 		return m.beginQuery(query)
 	}

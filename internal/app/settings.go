@@ -212,13 +212,13 @@ func settingsList() []setting {
 			Kind:    settingChoice,
 			Choices: func(*model) []string { return []string{"on", "off"} },
 			Value:   func(m *model) string { return onOff(m.config.Memory) },
-			Hint:    func(*model) string { return "sends matching earlier chats as context; /remember keeps notes" },
+			Hint:    func(*model) string { return "sends matching earlier chats as context" },
 			Set: func(m *model, v string) tea.Cmd {
 				on := v == "on"
 				m.config.Memory = on
-				message := "Earlier chats are not recalled"
+				message := "Recall off"
 				if on {
-					message = "Matching earlier chats are recalled"
+					message = "Recall on"
 				}
 				return m.saveSetting(func(c *Config) { c.Memory = on }, message)
 			},

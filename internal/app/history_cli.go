@@ -130,7 +130,7 @@ func historyStatsMarkdown(stats *historypkg.HistoryStats) string {
 func sessionStatusMarkdown(cfg Config, providerName, stack string) string {
 	themeLine := themeStatusLine(cfg.Theme)
 	return fmt.Sprintf(
-		"## Session\n\n- Provider: %s\n- Endpoint: %s\n- Model: %s\n- Answer style: %s\n- Theme: %s\n- Search depth: %s\n- Max results: %d\n- Project context: %s\n",
+		"## Session\n\n- Provider: %s\n- Endpoint: %s\n- Model: %s\n- Answer style: %s\n- Theme: %s\n- Search depth: %s\n- Search results: %d\n- Project context: %s\n",
 		fallbackString(cfg.resolveModel().Provider, "unknown"),
 		fallbackString(providerName, "unknown"),
 		fallbackString(activeModel(cfg), "unknown"),

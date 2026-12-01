@@ -147,7 +147,6 @@ func (m *model) emptyState(width, height int) []string {
 	for i, line := range lines {
 		lines[i] = " " + line
 	}
-	lines = append(lines, "", " "+m.styles.Muted.Render("/ for commands, @[file] to attach a file"))
 	pad := max(0, height-len(lines)-1)
 	return append(make([]string, pad), lines...)
 }
@@ -208,9 +207,9 @@ func (m *model) statusLine(width int) string {
 	}
 	if m.focus == focusInput && !m.busy() && len(m.turns) > 0 && m.flashText == "" {
 		if m.fullscreen {
-			right = "↑↓ scroll  esc browse"
+			right = "↑↓ scroll"
 			if len(m.turns[m.currentTurn()].Sources) > 0 {
-				right = "↑↓ scroll  tab sources  esc browse"
+				right = "↑↓ scroll  tab sources"
 			}
 		} else {
 			right = "ctrl+o full screen  " + right

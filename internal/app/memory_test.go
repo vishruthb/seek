@@ -101,7 +101,7 @@ func TestRecallSendsMatchingEarlierChats(t *testing.T) {
 	if extractQuestion(sent) != "how do i configure the tokio runtime threads" {
 		t.Fatalf("recall must sit above the question")
 	}
-	if !strings.Contains(printed, "↺ from earlier chats: “tokio runtime setup”") {
+	if !strings.Contains(printed, "From earlier chats: “tokio runtime setup”") {
 		t.Fatalf("the answer should list what it recalled:\n%s", printed)
 	}
 

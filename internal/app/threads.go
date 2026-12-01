@@ -187,7 +187,7 @@ func (m *model) cmdSide(args []string) tea.Cmd {
 	m.openFreshThread(side)
 	// The marker prints before the question does. The focus command stays
 	// out of the sequence: its cursor blink would hold the question back.
-	marker := m.showThread("↳ side chat from “" + ui.Truncate(side.title, 48) + "”. /back returns")
+	marker := m.showThread("Side chat from “" + ui.Truncate(side.title, 48) + "”. /back returns")
 	var ask tea.Cmd
 	if question := strings.TrimSpace(strings.Join(args, " ")); question != "" {
 		ask = m.beginQuery(question)
@@ -304,7 +304,7 @@ func (m *model) handleThreadsKey(msg tea.KeyMsg) tea.Cmd {
 func (m *model) threadLabel() string {
 	switch {
 	case m.side != nil:
-		return "↳ side of " + ui.Truncate(m.side.title, 28)
+		return "side of " + ui.Truncate(m.side.title, 28)
 	case len(m.threads) > 0:
 		return fmt.Sprintf("%d chats  ctrl+t", len(m.threads)+1)
 	}

@@ -140,14 +140,14 @@ func (m *model) cmdMemory(args []string) tea.Cmd {
 	if len(m.notes) > 0 {
 		fmt.Fprintf(&b, "\n`/forget <n>` drops one, `/forget all` drops them all. They are in `%s`.\n", notesPath())
 	}
-	b.WriteString("\n## Earlier chats\n\n")
+	b.WriteString("\n## Recall\n\n")
 	switch {
 	case m.historyStore == nil:
 		b.WriteString("History is off, so earlier chats are not recalled.\n")
 	case !m.config.Memory:
 		b.WriteString("Recall is off. Turn it on in `/settings`.\n")
 	default:
-		b.WriteString("When a question matches a saved chat, its answer goes along as context, and the answer lists it under its sources.\n")
+		b.WriteString("Recall is on. Saved chats that match a question go with it as context.\n")
 	}
 	return m.showOverlay(b.String())
 }
@@ -296,7 +296,7 @@ func (m *model) recallLine(turn Turn, width int) string {
 	for _, record := range turn.recalled {
 		titles = append(titles, "“"+ui.Truncate(sanitizeInlineText(record.Query), 40)+"”")
 	}
-	line := "↺ from earlier chats: " + strings.Join(titles, ", ")
+	line := "From earlier chats: " + strings.Join(titles, ", ")
 	return m.styles.Muted.Render(ui.Truncate(line, max(8, width-ansi.StringWidth("  "))))
 }
 

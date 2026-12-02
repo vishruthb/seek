@@ -301,7 +301,7 @@ Each note gives the minimal input, what was observed, what was expected, and the
 ## Other observations (not violations)
 
 - **Pre-release suffixes.** `newerReleaseAvailable` ignores pre-release and build suffixes, so `v1.2.3-rc1` is never offered `v1.2.3`. That differs from SemVer 2.0 precedence, but `update_test.go` pins it on purpose for `-dev`.
-- **Unparsable current version.** An unparsable current version always reports an update, so a build with a non-semver version string always sees an update notice and `seek update` reinstalls. The default `version` in internal/app/run.go is `v2.1.0`, so default builds are not affected.
+- **Unparsable current version.** An unparsable current version always reports an update, so a build with a non-semver version string always sees an update notice and `seek update` reinstalls. The default `version` in internal/app/run.go is `v2.1.1`, so default builds are not affected.
 - **validateBaseURL hosts.** Single-label hosts (`http://ollama:11434`), 100.64.0.0/10 (Tailscale) and `0.0.0.0` used to be rejected; they are now accepted as local. A scheme-less private host such as `192.168.1.5:11434` now gets `http://`, the way `OLLAMA_HOST` is usually written.
 - **Thread depth.** `Thread` refuses chains longer than 200 records with "history thread is too deep".
 - **Bidi and zero-width characters.** `sanitizeTerminalText` does not remove bidi controls (U+202E) or zero-width characters. That is outside the stated invariant.

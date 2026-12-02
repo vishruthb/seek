@@ -30,6 +30,8 @@ browser = ""
 # Earlier turns sent with a follow-up
 max_turns = 10
 history_enabled = true
+# Send matching earlier chats along as context
+memory = true
 
 # API keys by provider. Env vars such as OPENROUTER_API_KEY take precedence.
 [keys]

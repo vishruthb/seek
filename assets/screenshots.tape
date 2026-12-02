@@ -1,7 +1,7 @@
 # Records assets/settings.png and assets/models.png with VHS. Run it the same
 # way as demo.tape. Both screenshots are then cropped to their content:
 #
-#   ffmpeg -i settings.png -vf "crop=1600:640:0:0,scale=1200:-1" assets/settings.png
+#   ffmpeg -i settings.png -vf "crop=1600:680:0:0,scale=1200:-1" assets/settings.png
 #   ffmpeg -i models.png   -vf "crop=1600:360:0:0,scale=1200:-1" assets/models.png
 
 Output screenshots.gif

@@ -1,3 +1,4 @@
+import Chats from "@/components/Chats";
 import Context from "@/components/Context";
 import Footer from "@/components/Footer";
 import Hero from "@/components/Hero";
@@ -17,6 +18,7 @@ export default function Page() {
         <Pipe />
         <Context />
         <Providers />
+        <Chats />
         <Install />
       </main>
       <Footer />

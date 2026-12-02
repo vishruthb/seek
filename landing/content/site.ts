@@ -381,6 +381,7 @@ export const settings = {
       setting("Search results", "5"),
       setting("Follow-up memory", "10"),
       setting("History", "on"),
+      setting("Recall", "on"),
       setting("Print on quit", "off"),
       setting("Browser", "system default"),
       [mute("advanced is slowest and costs 2 Tavily credits")],
@@ -400,8 +401,8 @@ const busy = (label: string, right: string): TermLine => ({
   right: [mute(right)],
 });
 
-// The landing page shows four things: the scrollback, piping, project
-// context and providers. Everything else is in the docs.
+// The landing page shows five things: the scrollback, piping, project
+// context, providers and chats. Everything else is in the docs.
 export const context = {
   heading: "Your project as context",
   text: "Seek detects your stack from `go.mod`, `package.json`, `Cargo.toml` and other manifests, and searches with it. Type `@[` to attach a local file.",
@@ -416,6 +417,30 @@ export const context = {
       [mute("  with internal/api/router.go")],
     ],
     footer: [busy("Searching the web", "openrouter/free")],
+  } satisfies TermWindow,
+};
+
+// Chats, side chats and notes. The window is the chat list that ctrl+t
+// opens, with the open chat first.
+export const chats = {
+  heading: "Quick back and forth",
+  text: "Press `enter` while an answer is being written and your question goes next. `/side` starts a side chat that carries the conversation, and `ctrl+t` switches between chats. `/remember` keeps a note that goes with every question.",
+  window: {
+    title: windowTitle,
+    label: "The chat list with the open chat, a side chat of it and one other chat",
+    lines: [
+      [mute("Chats")],
+      { left: [picked("› chi middleware order")], right: [mute("open  2 turns")] },
+      {
+        left: [say("  does chi have a timeout middleware?")],
+        right: [mute("side of chi middleware order  1 turn")],
+      },
+      {
+        left: [say("  what is a goroutine leak and how do I find one?")],
+        right: [mute("3 turns")],
+      },
+    ],
+    footer: [[mute("enter open  n new  s side chat  x close  esc back")]],
   } satisfies TermWindow,
 };
 

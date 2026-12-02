@@ -6,6 +6,9 @@ import { copyButton } from "@/content/site";
 
 type CodeBlockProps = {
   code: string;
+  // What Copy puts on the clipboard, when it differs from what is shown:
+  // steps shown on separate lines but copied as one command.
+  copy?: string;
   // Shows a shell prompt before a one-line command. It is not copied.
   prompt?: boolean;
   // Makes Copy the main action of its section.
@@ -17,6 +20,7 @@ type CodeBlockProps = {
 
 export default function CodeBlock({
   code,
+  copy,
   prompt = false,
   primary = false,
   height,
@@ -33,7 +37,7 @@ export default function CodeBlock({
 
   async function handleCopy() {
     try {
-      await navigator.clipboard.writeText(code);
+      await navigator.clipboard.writeText(copy ?? code);
       setCopied(true);
     } catch {
       setCopied(false);

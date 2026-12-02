@@ -11,6 +11,7 @@ import {
   scrollback,
   settings,
   shots,
+  sourceBuild,
   usage,
   type Recording,
   type TermWindow,
@@ -24,7 +25,8 @@ export type FlowStep = {
 export type DocBlock =
   | { type: "p"; text: string }
   | { type: "h3"; id: string; text: string }
-  | { type: "code"; code: string }
+  // copy: put on the clipboard in place of `code`. See CodeBlock.
+  | { type: "code"; code: string; copy?: string }
   | { type: "list"; items: string[] }
   | { type: "table"; head: string[]; rows: string[][] }
   // rows: fixed height in terminal rows, for windows that pin a footer.
@@ -52,7 +54,7 @@ export const docsMeta = {
 
 const p = (text: string): DocBlock => ({ type: "p", text });
 const h3 = (id: string, text: string): DocBlock => ({ type: "h3", id, text });
-const code = (text: string): DocBlock => ({ type: "code", code: text });
+const code = (text: string, copy?: string): DocBlock => ({ type: "code", code: text, copy });
 const list = (...items: string[]): DocBlock => ({ type: "list", items });
 const table = (head: string[], ...rows: string[][]): DocBlock => ({ type: "table", head, rows });
 const shot = (window: TermWindow, rows?: number): DocBlock => ({ type: "window", window, rows });
@@ -65,7 +67,7 @@ export const docs: DocSection[] = [
       code(installCommand),
       p("The script downloads the latest release for macOS or Linux (amd64 or arm64), checks it against the release checksums and puts the binary at `~/.local/bin/seek`. If `seek` is not found afterwards, add `~/.local/bin` to your `PATH`."),
       p("To build from source instead, with Go installed:"),
-      code("git clone https://github.com/vishruthb/seek.git\ncd seek\ngo build -o ~/.local/bin/seek ./cmd/seek"),
+      code(sourceBuild.code, sourceBuild.copy),
       table(
         ["Command", "What it does"],
         ["`seek --update`", "Installs the latest release over the current binary"],

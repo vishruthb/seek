@@ -6,6 +6,11 @@
 #
 #   cd /tmp/seek-demo/api && vhs /path/to/seek/assets/demo.tape
 #
+# On a busy machine VHS captures fewer frames than it should, and the result
+# plays too fast. Compare the gif's length with the visible time in this
+# tape (about 37s); if it is shorter, put setpts=<ratio>*PTS first in the
+# filter below. site.tape's video needs the same.
+#
 # Then shrink the gif and scale the screenshot into assets/:
 #
 #   ffmpeg -i seek_demo.gif -vf "fps=12,scale=1200:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" assets/seek_demo.gif
@@ -32,11 +37,17 @@ Enter
 # recording and raise these if the model was slow.
 Sleep 16s
 
+# A free model can refuse a second request that follows too soon, so the
+# wait for its limit to reset happens off camera.
+Hide
+Sleep 50s
+Show
+
 # A follow-up that reshapes the answer reuses its sources.
 Type "make that shorter"
 Sleep 400ms
 Enter
-Sleep 11s
+Sleep 13s
 
 # The full-screen reader.
 Ctrl+O

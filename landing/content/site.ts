@@ -106,7 +106,9 @@ const seal: TermSpan = { text: "■ ", tone: "accent" };
 const name: TermSpan = { text: "seek", tone: "strong" };
 const spinnerFrames = ["▖", "▘", "▝", "▗"];
 
-const composer: TermLine = [marker, mute("Ask anything")];
+// The input after an answer, and while one is being written.
+const composer: TermLine = [marker, mute("Ask a follow-up")];
+const composerBusy: TermLine = [marker, mute("Ask next. It goes when this answer finishes")];
 
 const statusLine: TermLine = {
   left: [],
@@ -218,7 +220,10 @@ export const heroReader: TermWindow = {
     [code("  r.Use(middleware.Logger)")],
     [code("  r.Use(middleware.Recoverer)")],
   ],
-  footer: [[mute("j/k scroll  tab sources  f ask  / find  y copy  Y code  q back")]],
+  footer: [
+    [marker, mute("Ask a follow-up, or esc to browse the answer")],
+    { left: [mute("Searched in 1.1s, answered in 2.4s")], right: [mute("↑↓ scroll  tab sources")] },
+  ],
 };
 
 // A screen recording, made with assets/site.tape at twice its display size.
@@ -341,7 +346,10 @@ export const usage = {
       bullet("Plan: free tier"),
       bullet("Spent: $0 today, $0 this month, $0 in total"),
     ],
-    footer: [[mute("esc back")]],
+    footer: [
+      [marker, mute("Ask anything, or esc to close")],
+      { left: [mute("Searched in 1.1s, answered in 2.4s")], right: [mute("↑↓ scroll")] },
+    ],
   } satisfies TermWindow,
 };
 
@@ -428,7 +436,7 @@ export const shots = {
     lines: [
       asked("shorter, as a checklist"),
       [],
-      composer,
+      composerBusy,
       busy("Reusing the last sources", "openrouter/free  go/chi"),
     ],
   },

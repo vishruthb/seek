@@ -180,12 +180,21 @@ func TestEmptyInputSaysHowToBrowseTheAnswer(t *testing.T) {
 	if m.focus != focusReader {
 		t.Fatalf("esc should do what the input says")
 	}
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	drive(m, m.runSlashCommand("/help"))
+	if view := stripANSI(m.View()); !strings.Contains(view, "esc to close") {
+		t.Fatalf("with an overlay open the input should say esc closes it:\n%s", view)
+	}
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.overlay != "" {
+		t.Fatalf("esc should close the overlay, as the input says")
+	}
 
 	inline := newTestModel(t, DefaultConfig(), &fakeSearchProvider{}, llm, ModelOptions{})
 	inline.Init()
 	ask(t, inline, "q")
-	if view := stripANSI(inline.View()); !strings.Contains(view, "ctrl+o to browse full screen") {
-		t.Fatalf("inline, the empty input should point at full screen:\n%s", view)
+	if view := stripANSI(inline.View()); !strings.Contains(view, "Ask a follow-up") || !strings.Contains(view, "ctrl+o full screen") {
+		t.Fatalf("inline, the input should invite a follow-up and the status line offer full screen:\n%s", view)
 	}
 	startStreaming(t, inline, "q2")
 	if view := stripANSI(inline.View()); !strings.Contains(view, "Ask next") {

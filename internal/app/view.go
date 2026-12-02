@@ -208,7 +208,7 @@ func (m *model) statusLine(width int) string {
 	if m.focus == focusInput && !m.busy() && len(m.turns) > 0 && m.flashText == "" {
 		if m.fullscreen {
 			right = "↑↓ scroll"
-			if len(m.turns[m.currentTurn()].Sources) > 0 {
+			if len(m.turns[m.currentTurn()].Sources) > 0 && m.overlay == "" {
 				right = "↑↓ scroll  tab sources"
 			}
 		} else {
@@ -248,15 +248,18 @@ func (m *model) phaseLabel() string {
 // inputPlaceholder says what the empty input does next, so the way to
 // browse an answer is in view where the cursor is.
 func (m *model) inputPlaceholder() string {
+	// Inline, the status line already offers ctrl+o.
 	switch {
-	case len(m.turns) == 0:
-		return "Ask anything"
 	case m.busy():
 		return "Ask next. It goes when this answer finishes"
+	case m.fullscreen && m.overlay != "":
+		return "Ask anything, or esc to close"
+	case len(m.turns) == 0:
+		return "Ask anything"
 	case m.fullscreen:
 		return "Ask a follow-up, or esc to browse the answer"
 	}
-	return "Ask a follow-up, or ctrl+o to browse full screen"
+	return "Ask a follow-up"
 }
 
 func (m *model) idleHint() string {

@@ -44,5 +44,5 @@ Sleep 13s
 # The full-screen reader.
 Ctrl+O
 Sleep 4s
-Type "q"
+Ctrl+O
 Sleep 1s

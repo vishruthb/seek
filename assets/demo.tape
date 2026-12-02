@@ -53,7 +53,7 @@ Sleep 13s
 Ctrl+O
 Sleep 3s
 Screenshot reader.png
-Type "q"
+Ctrl+O
 Sleep 1s
 Ctrl+C
 Sleep 500ms

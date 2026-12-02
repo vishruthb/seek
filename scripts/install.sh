@@ -134,6 +134,13 @@ info "Verified SHA256 checksum"
 info "Extracting archive"
 tar -xzf "${TMPDIR}/${TARBALL}" -C "${TMPDIR}" || error "Failed to extract archive."
 
+# A binary or a config that is already there means this is an update or a
+# reinstall, so the first-run steps at the end are skipped.
+HAD_BINARY=0
+HAD_CONFIG=0
+[ -x "${INSTALL_DIR}/seek" ] && HAD_BINARY=1
+[ -f "${CONFIG_DIR}/config.toml" ] && HAD_CONFIG=1
+
 mkdir -p "$INSTALL_DIR"
 mv "${TMPDIR}/seek" "${INSTALL_DIR}/seek"
 chmod +x "${INSTALL_DIR}/seek"
@@ -163,13 +170,19 @@ case ":${PATH}:" in
 esac
 
 printf '\n'
-printf '  Seek is installed.\n\n'
-printf '  1. Export a key for a model provider. OpenRouter has free models:\n'
-printf '       export OPENROUTER_API_KEY="sk-or-..."\n'
-printf '     With no key, Seek uses a local Ollama.\n'
-printf '  2. For web search, get a Tavily key at https://tavily.com:\n'
-printf '       export TAVILY_API_KEY="tvly-..."\n'
-printf '  3. Ask something:\n'
-printf '       seek "how do I read a file line by line in go"\n\n'
-printf '  To save a setup instead, run: seek --setup\n'
-printf '  Docs: https://seekcli.vercel.app/docs/\n\n'
+if [ "$HAD_BINARY" -eq 1 ]; then
+	printf '  Seek is updated to %s.\n\n' "$LATEST"
+elif [ "$HAD_CONFIG" -eq 1 ]; then
+	printf '  Seek %s is installed. Your config is unchanged.\n\n' "$LATEST"
+else
+	printf '  Seek is installed.\n\n'
+	printf '  1. Export a key for a model provider. OpenRouter has free models:\n'
+	printf '       export OPENROUTER_API_KEY="sk-or-..."\n'
+	printf '     With no key, Seek uses a local Ollama.\n'
+	printf '  2. For web search, get a Tavily key at https://tavily.com:\n'
+	printf '       export TAVILY_API_KEY="tvly-..."\n'
+	printf '  3. Ask something:\n'
+	printf '       seek "how do I read a file line by line in go"\n\n'
+	printf '  To save a setup instead, run: seek --setup\n'
+	printf '  Docs: https://seekcli.vercel.app/docs/\n\n'
+fi

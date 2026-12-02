@@ -53,6 +53,9 @@ Sleep 13s
 Ctrl+O
 Sleep 3s
 Screenshot reader.png
+# The screenshot is taken on the next frame; without this wait the key
+# below can land first and the image comes out blank.
+Sleep 500ms
 Ctrl+O
 Sleep 1s
 Ctrl+C

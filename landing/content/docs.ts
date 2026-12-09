@@ -73,7 +73,7 @@ export const docs: DocSection[] = [
         ["`seek --update`", "Installs the latest release over the current binary"],
         ["`seek --version`", "Prints the version, commit and build date"],
       ),
-      p("Seek checks for a new release once a day and tells you when one is out. It is one binary with no background services."),
+      p("Seek checks for a new release once an hour and tells you when one is out, on start and again when you quit. It is one binary with no background services."),
     ],
   },
   {

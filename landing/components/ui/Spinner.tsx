@@ -7,7 +7,8 @@ type SpinnerProps = {
   className?: string;
 };
 
-const STEP = 125;
+// 12 frames a second, as in the app.
+const STEP = 83;
 
 // A terminal spinner. It turns only while on screen, and stays on its
 // first frame under reduced motion.

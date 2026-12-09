@@ -3,7 +3,9 @@ package app
 import (
 	"fmt"
 	"strings"
+	"time"
 
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"seek/internal/ui"
@@ -61,9 +63,7 @@ func (m *model) inlineView() string {
 		body = m.settingsRows(width, maxSettingsRows)
 	default:
 		body = m.liveLines(width)
-		if line := m.reasoningLine(width); line != "" {
-			body = append(body, line)
-		}
+		body = append(body, m.reasoningLines(width)...)
 	}
 	if len(body) > 0 {
 		body = append(body, "")
@@ -112,7 +112,7 @@ func (m *model) fullscreenView() string {
 		m.reader.SetHeight(bodyHeight)
 		body = m.highlightFind(m.reader.Visible())
 		if m.phase == phaseSearching || m.phase == phaseReading {
-			if line := m.reasoningLine(width - 2); line != "" {
+			for _, line := range m.reasoningLines(width - 2) {
 				body = append(body, " "+line)
 			}
 		}
@@ -197,7 +197,7 @@ func (m *model) statusLine(width int) string {
 		}
 		left = style.Render(m.flashText)
 	case m.busy():
-		left = m.spinner.View() + " " + m.styles.Muted.Render(m.phaseLabel())
+		left = m.spinner.View() + " " + m.shimmerLabel(m.phaseLabel())
 	default:
 		left = m.styles.Muted.Render(m.idleHint())
 	}
@@ -232,10 +232,11 @@ func (m *model) phaseLabel() string {
 		if m.reasoning != "" {
 			return "Thinking"
 		}
-		if idx := m.currentTurn(); idx >= 0 {
+		// With no sources, as without a Tavily key, there is nothing to read.
+		if idx := m.currentTurn(); idx >= 0 && len(m.turns[idx].Sources) > 0 {
 			return fmt.Sprintf("Reading %d sources", len(m.turns[idx].Sources))
 		}
-		return "Reading sources"
+		return "Thinking"
 	default:
 		hint := "esc to stop"
 		if m.fullscreen && m.focus != focusInput {
@@ -310,21 +311,59 @@ func (m *model) idleHint() string {
 		if !m.orchestrator.WebSearchEnabled() {
 			return "Set TAVILY_API_KEY to search the web"
 		}
+		if m.updateLatest != "" {
+			return updateNotice(m.updateLatest)
+		}
 		return "/ for commands, @[file] to attach a file"
 	}
 	return ""
 }
 
+// updateNotice is the message for a newer release, shown on start and
+// printed again on quit.
+func updateNotice(latest string) string {
+	return "Seek " + latest + " is out. Run seek --update"
+}
+
+// shimmerLabel draws the busy label in the muted color with a band of the
+// text color sweeping across it, at the spinner's pace.
+func (m *model) shimmerLabel(label string) string {
+	p := m.styles.Palette
+	step := int(time.Since(m.busySince) / (time.Second / 12))
+	return ui.Shimmer(label, step,
+		m.styles.Muted,
+		m.styles.Text,
+		lipgloss.NewStyle().Foreground(lipgloss.Color(ui.Blend(p.Muted, p.Text, 0.5))),
+	)
+}
+
 func seconds(ms int64) string { return fmt.Sprintf("%.1fs", float64(ms)/1000) }
 
-// reasoningLine previews the model's thinking while no answer text exists.
-func (m *model) reasoningLine(width int) string {
+// Thinking is previewed as a short paragraph: the newest lines of it,
+// wrapped at a reading width. The text is wrapped from its start, so lines
+// already shown keep their breaks and only the last line grows.
+const (
+	maxReasoningLines = 4
+	reasoningWidth    = 76
+)
+
+// reasoningLines previews the model's thinking while no answer text exists.
+func (m *model) reasoningLines(width int) []string {
 	if m.reasoning == "" || m.phase != phaseReading {
-		return ""
+		return nil
 	}
-	text := strings.Join(strings.Fields(m.reasoning), " ")
-	text = ansi.TruncateLeft(text, max(0, ansi.StringWidth(text)-(width-4)), "…")
-	return m.styles.Faint.Italic(true).Render(text)
+	// Models mark their thinking up with bold headings; the preview is plain.
+	text := strings.NewReplacer("**", "", "__", "").Replace(m.reasoning)
+	text = strings.Join(strings.Fields(text), " ")
+	wrapped := strings.Split(ansi.Wrap(text, max(10, min(width-2, reasoningWidth)), ""), "\n")
+	if len(wrapped) > maxReasoningLines {
+		wrapped = wrapped[len(wrapped)-maxReasoningLines:]
+	}
+	lines := make([]string, len(wrapped))
+	for i, line := range wrapped {
+		lines[i] = "  " + m.styles.Muted.Italic(true).Render(line)
+	}
+	return lines
 }
 
 func (m *model) suggestionRows(width int) []string {

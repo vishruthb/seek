@@ -182,6 +182,10 @@ type model struct {
 	searchMs   int64
 	lastTiming SearchTiming
 	reasoning  string
+	// busySince is when the current question started, for the shimmer.
+	busySince time.Time
+	// updateLatest is a newer release found at startup, or empty.
+	updateLatest string
 
 	renderDirty bool
 	frameArmed  bool
@@ -246,7 +250,7 @@ func NewModelWithOptions(cfg Config, initialQuery string, searchProvider searchp
 	primeThemeDetection(cfg.Theme)
 	styles := ui.LoadTheme(resolveThemePreference(cfg.Theme))
 	spin := spinner.New()
-	spin.Spinner = spinner.Spinner{Frames: ui.SealFrames, FPS: time.Second / 8}
+	spin.Spinner = spinner.Spinner{Frames: ui.SpinnerFrames, FPS: time.Second / 12}
 
 	projectContext := cloneProjectContext(options.ProjectContext)
 	m := &model{
@@ -372,7 +376,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case releaseCheckMsg:
 		if latest := strings.TrimSpace(msg.Latest); latest != "" && msg.Err == nil {
-			return m, m.flashFor("seek "+latest+" is out. Run seek --update", "warning", updateFlashDelay)
+			// The flash catches the eye; the hint and the line printed on
+			// quit keep the notice where a missed flash would lose it.
+			m.updateLatest = latest
+			return m, m.flashFor(updateNotice(latest), "warning", updateFlashDelay)
 		}
 		return m, nil
 

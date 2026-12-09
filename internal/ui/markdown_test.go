@@ -99,3 +99,29 @@ func TestExtractCodeBlocks(t *testing.T) {
 		t.Fatalf("unexpected blocks %#v", blocks)
 	}
 }
+
+func TestSpinnerFramesKeepTheirWidth(t *testing.T) {
+	if len(SpinnerFrames) < 8 {
+		t.Fatalf("expected a smooth cycle, got %d frames", len(SpinnerFrames))
+	}
+	for i, frame := range SpinnerFrames {
+		if n := len([]rune(frame)); n != 3 {
+			t.Fatalf("frame %d is %q, %d cells wide", i, frame, n)
+		}
+		if i > 0 && frame == SpinnerFrames[i-1] {
+			t.Fatalf("frame %d repeats the one before it", i)
+		}
+	}
+}
+
+func TestShimmerKeepsTheText(t *testing.T) {
+	plain := lipgloss.NewStyle()
+	for step := 0; step < 40; step++ {
+		if got := ansi.Strip(Shimmer("Searching the web", step, plain, plain, plain)); got != "Searching the web" {
+			t.Fatalf("step %d changed the text to %q", step, got)
+		}
+	}
+	if got := Blend("#000000", "#ffffff", 0.5); got != "#808080" {
+		t.Fatalf("expected the midpoint, got %s", got)
+	}
+}

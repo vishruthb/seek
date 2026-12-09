@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"time"
+	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -95,6 +96,7 @@ func (m *model) startTurn(turn Turn, replace bool) tea.Cmd {
 	}
 	m.phase = phaseSearching
 	m.reasoning = ""
+	m.busySince = time.Now()
 	m.overlay = ""
 	m.autoScroll, m.newContent = true, false
 	m.findQuery, m.findMatches, m.findIndex = "", nil, 0
@@ -242,7 +244,7 @@ func (m *model) handleStreamBatch(msg streamBatchMsg) tea.Cmd {
 		return nil
 	}
 	if thought := sanitizeTerminalText(strings.ReplaceAll(msg.Reasoning, "\r", "")); thought != "" {
-		m.reasoning = lastRunes(m.reasoning+thought, 400)
+		m.reasoning = trimReasoning(m.reasoning + thought)
 		m.renderDirty = true
 	}
 	if text := sanitizeTerminalText(strings.ReplaceAll(msg.Text, "\r", "")); text != "" {
@@ -475,6 +477,23 @@ func sendStreamMsg(ctx context.Context, sub chan<- tea.Msg, msg tea.Msg) {
 	case <-ctx.Done():
 	case sub <- msg:
 	}
+}
+
+// maxReasoningRunes bounds the thinking text kept for the preview. Past it
+// the oldest part is dropped at a word, so the lines that stay keep their
+// breaks and the preview does not shift on every update.
+const maxReasoningRunes = 4000
+
+func trimReasoning(text string) string {
+	runes := []rune(text)
+	if len(runes) <= maxReasoningRunes {
+		return text
+	}
+	cut := len(runes) - maxReasoningRunes/2
+	for cut < len(runes) && !unicode.IsSpace(runes[cut]) {
+		cut++
+	}
+	return strings.TrimLeftFunc(string(runes[cut:]), unicode.IsSpace)
 }
 
 func lastRunes(value string, n int) string {

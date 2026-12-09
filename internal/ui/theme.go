@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"fmt"
+	"math"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -140,8 +142,67 @@ func (s Styles) Rule(width int) string {
 // print. The website's wordmark is the same square.
 const Seal = "■"
 
-// SealFrames is the spinner: the seal's four quarters in turn.
-var SealFrames = []string{"▖", "▘", "▝", "▗"}
+// SpinnerFrames is the busy indicator: three bars that rise and fall in a
+// wave that travels left to right, drawn with the eight block heights so
+// each step is small. Fourteen frames make one cycle.
+var SpinnerFrames = waveFrames(3, 14)
+
+func waveFrames(bars, steps int) []string {
+	levels := []rune("▁▂▃▄▅▆▇█")
+	frames := make([]string, steps)
+	for step := range frames {
+		var b strings.Builder
+		for bar := 0; bar < bars; bar++ {
+			// Each bar trails the one before it by a sixth of a cycle.
+			phase := 2*math.Pi*float64(step)/float64(steps) - float64(bar)*math.Pi/3
+			height := (math.Sin(phase) + 1) / 2
+			b.WriteRune(levels[int(math.Round(height*float64(len(levels)-1)))])
+		}
+		frames[step] = b.String()
+	}
+	return frames
+}
+
+// Shimmer renders text in base with a soft band of highlight that sweeps
+// across it, one cell per step, and pauses off the right end before the
+// next pass. It is for the label beside the busy indicator.
+func Shimmer(text string, step int, base, highlight lipgloss.Style, mid lipgloss.Style) string {
+	runes := []rune(text)
+	if len(runes) == 0 {
+		return ""
+	}
+	pos := step%(len(runes)+12) - 2
+	var b strings.Builder
+	for i, r := range runes {
+		switch d := i - pos; {
+		case d == 0:
+			b.WriteString(highlight.Render(string(r)))
+		case d == -1 || d == 1 || d == -2:
+			b.WriteString(mid.Render(string(r)))
+		default:
+			b.WriteString(base.Render(string(r)))
+		}
+	}
+	return b.String()
+}
+
+// Blend mixes two #rrggbb colors; t is the share of b, from 0 to 1.
+func Blend(a, b string, t float64) string {
+	parse := func(hex string) [3]float64 {
+		var c [3]float64
+		for i := range c {
+			var v int
+			fmt.Sscanf(hex[1+2*i:3+2*i], "%02x", &v)
+			c[i] = float64(v)
+		}
+		return c
+	}
+	ca, cb := parse(a), parse(b)
+	return fmt.Sprintf("#%02x%02x%02x",
+		int(math.Round(ca[0]+(cb[0]-ca[0])*t)),
+		int(math.Round(ca[1]+(cb[1]-ca[1])*t)),
+		int(math.Round(ca[2]+(cb[2]-ca[2])*t)))
+}
 
 // markLetters are the name's letters, drawn on a grid four wide and six
 // tall. Each grid row is half a terminal row, so a letter is three rows

@@ -569,6 +569,89 @@ func TestReleaseNoticeFlashes(t *testing.T) {
 	if !strings.Contains(m.flashText, "v9.9.9") || !strings.Contains(m.flashText, "seek --update") {
 		t.Fatalf("expected update notice, got %q", m.flashText)
 	}
+	// After the flash clears, the hint keeps the notice until the first
+	// question, so a missed flash does not lose it.
+	m.Update(flashClearMsg{Seq: m.flashSeq})
+	if got := m.idleHint(); !strings.Contains(got, "v9.9.9") {
+		t.Fatalf("expected the hint to keep the notice, got %q", got)
+	}
+}
+
+// A cached answer older than the interval is checked again, so a release
+// made just after a check is not hidden for long.
+func TestUpdateCheckCacheExpires(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".config", "seek")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	original := latestReleaseLookup
+	defer func() { latestReleaseLookup = original }()
+	calls := 0
+	latestReleaseLookup = func(context.Context) (string, error) { calls++; return "v2.0.1", nil }
+
+	write := func(age time.Duration, latest string) {
+		line := strconv.FormatInt(time.Now().Add(-age).Unix(), 10) + " " + latest + "\n"
+		if err := os.WriteFile(filepath.Join(dir, "latest-release"), []byte(line), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	write(10*time.Minute, "v2.0.0")
+	if msg := cachedUpdateCheckCmd("v2.0.0")().(releaseCheckMsg); msg.Latest != "" || calls != 0 {
+		t.Fatalf("a fresh cache should be used without a request, got %q after %d calls", msg.Latest, calls)
+	}
+
+	write(updateCheckInterval+time.Minute, "v2.0.0")
+	if msg := cachedUpdateCheckCmd("v2.0.0")().(releaseCheckMsg); msg.Latest != "v2.0.1" || calls != 1 {
+		t.Fatalf("a stale cache should be checked again, got %q after %d calls", msg.Latest, calls)
+	}
+}
+
+// Thinking is shown as a short paragraph whose earlier lines keep their
+// breaks as more text arrives, so it grows downward and does not reflow.
+func TestReasoningPreviewIsAStableParagraph(t *testing.T) {
+	m := newTestModel(t, DefaultConfig(), &fakeSearchProvider{}, &fakeLLMProvider{name: "x"}, ModelOptions{})
+	m.phase = phaseReading
+	words := strings.Fields(strings.Repeat("the model weighs **each** source before it answers ", 12))
+
+	var previous []string
+	for n := 4; n <= len(words); n += 3 {
+		m.reasoning = strings.Join(words[:n], " ")
+		lines := m.reasoningLines(80)
+		if len(lines) == 0 || len(lines) > maxReasoningLines {
+			t.Fatalf("expected 1 to %d lines, got %d", maxReasoningLines, len(lines))
+		}
+		for _, line := range lines {
+			plain := ansi.Strip(line)
+			if ansi.StringWidth(plain) > 80 || strings.Contains(plain, "**") {
+				t.Fatalf("line too wide or still marked up: %q", plain)
+			}
+		}
+		// Until the window starts to scroll, every earlier line is unchanged.
+		if len(previous) > 0 && len(lines) >= len(previous) && len(previous) < maxReasoningLines {
+			for i := 0; i < len(previous)-1; i++ {
+				if ansi.Strip(lines[i]) != ansi.Strip(previous[i]) {
+					t.Fatalf("line %d reflowed from %q to %q", i, ansi.Strip(previous[i]), ansi.Strip(lines[i]))
+				}
+			}
+		}
+		previous = lines
+	}
+
+	m.phase = phaseWriting
+	if lines := m.reasoningLines(80); lines != nil {
+		t.Fatalf("the preview should go once the answer starts, got %d lines", len(lines))
+	}
+}
+
+func TestTrimReasoningCutsAtAWord(t *testing.T) {
+	text := strings.Repeat("word ", maxReasoningRunes)
+	trimmed := trimReasoning(text)
+	if len([]rune(trimmed)) > maxReasoningRunes || !strings.HasPrefix(trimmed, "word") {
+		t.Fatalf("expected a shorter text that starts on a whole word, got %d runes starting %q", len([]rune(trimmed)), trimmed[:10])
+	}
 }
 
 func TestShowCommandRendersSession(t *testing.T) {

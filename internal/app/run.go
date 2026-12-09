@@ -357,6 +357,10 @@ func runWithArgs(args []string, stdout, stderr io.Writer) int {
 		if output := app.FinalOutput(); strings.TrimSpace(output) != "" {
 			fmt.Fprintln(stdout, output)
 		}
+		// On stderr, so it stays out of anything that reads stdout.
+		if app.updateLatest != "" {
+			fmt.Fprintln(stderr, app.styles.Warning.Render(updateNotice(app.updateLatest)))
+		}
 	}
 	return 0
 }

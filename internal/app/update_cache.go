@@ -10,10 +10,14 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-const updateCheckInterval = 24 * time.Hour
+// updateCheckInterval is how long a cached answer is trusted. It was a day,
+// which hid a release made soon after a check for up to a day. An hour
+// keeps the request rare, well inside GitHub's limit of 60 an hour for
+// callers without a token, and a new release shows within the hour.
+const updateCheckInterval = time.Hour
 
-// cachedUpdateCheckCmd asks GitHub for the latest release at most once a
-// day. The answer is cached next to the config file, so most launches make
+// cachedUpdateCheckCmd asks GitHub for the latest release at most once an
+// hour. The answer is cached next to the config file, so most launches make
 // no network call for it.
 func cachedUpdateCheckCmd(currentVersion string) tea.Cmd {
 	path := filepath.Join(filepath.Dir(ConfigPath()), "latest-release")

@@ -29,8 +29,9 @@ type State = {
 const START_DELAY = 300;
 const TYPE_STEP = 28;
 const ENTER_PAUSE = 200;
-const SPIN_STEP = 125;
-const SPIN_FRAMES = 9;
+const SPIN_STEP = 83;
+// One full wave.
+const SPIN_FRAMES = 14;
 const ROW_STEP = 110;
 const DONE_PAUSE = 200;
 

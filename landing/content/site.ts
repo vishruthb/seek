@@ -104,7 +104,12 @@ const windowTitle = "~/work/api";
 // seek's mark and its spinner, as the app draws them (internal/ui/theme.go).
 const seal: TermSpan = { text: "■ ", tone: "accent" };
 const name: TermSpan = { text: "seek", tone: "strong" };
-const spinnerFrames = ["▖", "▘", "▝", "▗"];
+// The busy wave: three bars that rise and fall, from SpinnerFrames in
+// internal/ui/theme.go. It plays at 12 frames a second.
+const spinnerFrames = [
+  "▅▁▁", "▆▃▁", "▇▄▁", "█▆▂", "█▇▃", "▇█▅", "▆█▆",
+  "▅██", "▃▆█", "▂▅█", "▁▃▇", "▁▂▆", "▂▁▄", "▃▁▃",
+];
 
 // The input after an answer, and while one is being written.
 const composer: TermLine = [marker, mute("Ask a follow-up")];

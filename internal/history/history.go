@@ -57,7 +57,12 @@ func NewHistoryStore(dbPath string) (*HistoryStore, error) {
 		return nil, fmt.Errorf("create history directory: %w", err)
 	}
 
-	db, err := sql.Open("sqlite", dbPath)
+	// Several seek processes can open the store at once, for example two
+	// terminals started together or a pipe while a session is running.
+	// busy_timeout, set on every connection as it opens, makes a writer
+	// wait for the lock instead of failing with "database is locked".
+	// ensureSchema handles the two steps that do not wait.
+	db, err := sql.Open("sqlite", dbPath+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite database: %w", err)
 	}

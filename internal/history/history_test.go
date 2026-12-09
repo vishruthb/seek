@@ -502,3 +502,26 @@ func TestRelatedMatchesAnyTermAndIgnoresSyntax(t *testing.T) {
 		t.Fatalf("terms should match as prefixes, got %d", len(got))
 	}
 }
+
+// Several seek processes opening a new history database at the same moment
+// all succeed. Before, most of them failed with "database is locked".
+func TestNewHistoryStoreConcurrentOpens(t *testing.T) {
+	for round := 0; round < 5; round++ {
+		path := filepath.Join(t.TempDir(), "history.db")
+		errs := make(chan error, 6)
+		for i := 0; i < cap(errs); i++ {
+			go func() {
+				store, err := NewHistoryStore(path)
+				if err == nil {
+					err = store.Close()
+				}
+				errs <- err
+			}()
+		}
+		for i := 0; i < cap(errs); i++ {
+			if err := <-errs; err != nil {
+				t.Fatalf("round %d: concurrent open failed: %v", round, err)
+			}
+		}
+	}
+}

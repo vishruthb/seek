@@ -1,31 +1,64 @@
-# macOS / OS cruft
+# OS files
 .DS_Store
 Thumbs.db
 
-# local env / editor files
+# Editors
+.idea/
+.vscode/
+*.swp
+*~
+
+# Local tool settings (Claude Code, the desktop app's preview config)
+.claude/
+CLAUDE.local.md
+
+# Local env files
 .env
 .env.*
 *.local
 
-# go build artifacts
+# Go build output
 /seek
+/bin/
 *.test
+*.prof
 *.coverprofile
 coverage.out
+__debug_bin*
+go.work
+go.work.sum
+
+# Release output (goreleaser)
 dist/
 checksums.txt
 *.tar.gz
 *.tgz
 
-# landing build artifacts
+# Recording output. The tapes in assets/ write these next to where they
+# run; only the processed copies in assets/ and landing/public/media/ are
+# kept.
+/seek_demo.gif
+/reader.png
+/settings.png
+/models.png
+/screenshots.gif
+/session.mp4
+/poster.png
+assets/screenshots.gif
+assets/session.mp4
+assets/poster.png
+
+# Website build output
 /.pnpm-store/
+.vercel/
 landing/node_modules/
 landing/.next/
 landing/out/
-landing/.vercel/
 landing/tsconfig.tsbuildinfo
+# Next.js writes this on every dev and build run.
+landing/next-env.d.ts
 
-# logs
+# Logs
 *.log
 npm-debug.log*
 pnpm-debug.log*

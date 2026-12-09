@@ -102,11 +102,11 @@ func (m *model) handleInputKey(msg tea.KeyMsg) tea.Cmd {
 			return nil
 		case "tab":
 			m.acceptSuggestion()
-			return nil
+			return m.modelsNeeded()
 		case "enter":
 			if m.shouldAcceptOnEnter() {
 				m.acceptSuggestion()
-				return nil
+				return m.modelsNeeded()
 			}
 		}
 	}
@@ -176,6 +176,9 @@ func (m *model) handleInputKey(msg tea.KeyMsg) tea.Cmd {
 		case query == "":
 			return nil
 		case strings.HasPrefix(query, "/"):
+			if cmd, handled := m.completeBareCommand(query); handled {
+				return cmd
+			}
 			m.setInput("")
 			m.switchRefused = false
 			cmd := m.runSlashCommand(query)

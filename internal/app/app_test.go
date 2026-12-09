@@ -341,6 +341,63 @@ func TestSlashSuggestionsNavigateAndAccept(t *testing.T) {
 	}
 }
 
+// Enter on a command name completes it. It never swaps a fully typed name
+// for a longer one, and never runs a command that still needs its argument.
+func TestEnterCompletesCommandsWithoutErrors(t *testing.T) {
+	newModel := func() *model {
+		m := newTestModel(t, DefaultConfig(), &fakeSearchProvider{}, &fakeLLMProvider{name: "fake/model"}, ModelOptions{})
+		m.Init()
+		return m
+	}
+	enter := func(m *model) { drive(m, m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})) }
+
+	// "/mode" is a whole name, so it is highlighted ahead of /model.
+	m := newModel()
+	typeText(m, "/mode")
+	if got := m.suggest.items[m.suggest.index].Value; got != "mode" {
+		t.Fatalf("typing /mode should highlight /mode, got /%s", got)
+	}
+	enter(m)
+	if m.input.Value() != "/mode " || m.suggest.mode != suggestArg || len(m.suggest.items) == 0 {
+		t.Fatalf("enter on /mode should list its styles, got %q with %d suggestions", m.input.Value(), len(m.suggest.items))
+	}
+	if m.flashKind == "error" {
+		t.Fatalf("enter on /mode should not report an error, got %q", m.flashText)
+	}
+	enter(m)
+	enter(m)
+	if m.config.OutputFormat != "concise" || m.input.Value() != "" {
+		t.Fatalf("two more enters should pick and run the first style, got format %q and input %q", m.config.OutputFormat, m.input.Value())
+	}
+
+	// A prefix still completes to the first match.
+	m = newModel()
+	typeText(m, "/mod")
+	enter(m)
+	if m.input.Value() != "/model " {
+		t.Fatalf("enter on /mod should complete to /model, got %q", m.input.Value())
+	}
+
+	// A command that needs an argument is not run bare, typed with or
+	// without the space, even when it has nothing to list.
+	for _, typed := range []string{"/model", "/model "} {
+		m = newModel()
+		typeText(m, typed)
+		enter(m)
+		if m.input.Value() != "/model " || m.flashKind == "error" {
+			t.Fatalf("enter on %q should keep %q and not report an error, got %q and %q (%s)", typed, "/model ", m.input.Value(), m.flashText, m.flashKind)
+		}
+	}
+
+	// A command whose argument is optional still runs bare.
+	m = newModel()
+	typeText(m, "/context")
+	enter(m)
+	if m.input.Value() != "" {
+		t.Fatalf("enter on /context should run it, got %q left in the input", m.input.Value())
+	}
+}
+
 func TestAttachmentSuggestionsInsertSelectedFile(t *testing.T) {
 	dir := t.TempDir()
 	for _, name := range []string{"alpha.go", "beta.go"} {

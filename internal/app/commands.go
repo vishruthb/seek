@@ -49,6 +49,14 @@ type slashCommand struct {
 	Run         func(m *model, args []string) tea.Cmd
 }
 
+// needsArg is true when the command cannot run bare: its usage names an
+// argument that is not in square brackets, as in "/model <id>" or
+// "/depth ultra-fast|fast|basic|advanced" but not "/context [on|off]".
+func (c slashCommand) needsArg() bool {
+	fields := strings.Fields(c.Usage)
+	return len(fields) > 1 && !strings.HasPrefix(fields[1], "[")
+}
+
 func options(values ...string) func(*model) []suggestion {
 	return func(*model) []suggestion {
 		items := make([]suggestion, 0, len(values)/2)
@@ -572,17 +580,21 @@ func (m *model) computeSuggestions() (suggestMode, string, []suggestion) {
 		}
 		if !strings.Contains(trimmed, " ") {
 			query := strings.ToLower(strings.TrimPrefix(trimmed, "/"))
-			var prefixed, contains []suggestion
+			// A name typed in full comes first, so "/mode" highlights /mode
+			// and not /model, which is registered before it.
+			var exact, prefixed, contains []suggestion
 			for _, command := range slashCommands() {
 				item := suggestion{Title: "/" + command.Name, Detail: command.Description, Value: command.Name}
 				switch {
+				case command.Name == query:
+					exact = append(exact, item)
 				case strings.HasPrefix(command.Name, query):
 					prefixed = append(prefixed, item)
 				case strings.Contains(command.Name, query):
 					contains = append(contains, item)
 				}
 			}
-			return suggestCommand, "cmd:" + query, append(prefixed, contains...)
+			return suggestCommand, "cmd:" + query, append(append(exact, prefixed...), contains...)
 		}
 		return suggestNone, "", nil
 	}
@@ -615,6 +627,29 @@ func (m *model) modelsNeeded() tea.Cmd {
 		return m.loadModels(false)
 	}
 	return nil
+}
+
+// completeBareCommand handles enter on a command that needs an argument
+// and has none, such as "/model" or "/mode ". It leaves "/name " in the
+// input with the command's choices listed, so the next enter picks one. It
+// reports false when the input is anything else, and the command then runs.
+func (m *model) completeBareCommand(query string) (tea.Cmd, bool) {
+	fields := strings.Fields(strings.TrimPrefix(query, "/"))
+	if len(fields) != 1 {
+		return nil, false
+	}
+	command, ok := lookupCommand(fields[0])
+	if !ok || command.Args == nil || !command.needsArg() {
+		return nil, false
+	}
+	m.setInput("/" + fields[0] + " ")
+	m.input.CursorEnd()
+	load := m.modelsNeeded()
+	if len(m.suggest.items) > 0 || load != nil || m.modelsLoading {
+		return load, true
+	}
+	// Nothing to pick from: say what to type, without calling it an error.
+	return m.flash("Usage: "+command.Usage, ""), true
 }
 
 func (m *model) moveSuggestion(delta int) {

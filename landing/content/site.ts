@@ -231,8 +231,9 @@ export const heroReader: TermWindow = {
   ],
 };
 
-// A screen recording, made with assets/site.tape at twice its display size.
-// Paths are relative to public/.
+// A screen recording, made with a tape in assets/ at twice its display size.
+// Paths are relative to public/. The window data beside each recording is
+// the same screen as text, which the docs show.
 export type Recording = {
   mp4: string;
   webm: string;
@@ -264,6 +265,17 @@ export const scrollback = {
 export const pipe = {
   heading: "Pipe an error, get the fix",
   text: "Pipe in any command's output. Seek finds the error, searches with your project as context and explains the fix.",
+  recording: {
+    mp4: "/media/pipe.mp4",
+    webm: "/media/pipe.webm",
+    poster: "/media/pipe.png",
+    width: 1312,
+    height: 600,
+    label:
+      "A recording of a Go panic piped into Seek, and its answer with sources",
+    play: "Play",
+    pause: "Pause",
+  } satisfies Recording,
   window: {
     title: windowTitle,
     label: "A Go panic piped into Seek, and its answer",
@@ -300,6 +312,17 @@ export const providerSection = {
   heading: "Any model, your setup",
   text: "Export a key such as `OPENROUTER_API_KEY`, or run a local model. `/model` lists each model with its price where the provider reports one. `/settings` saves your theme, answer style and search depth.",
   listLabel: "Model providers",
+  recording: {
+    mp4: "/media/models.mp4",
+    webm: "/media/models.webm",
+    poster: "/media/models.png",
+    width: 1312,
+    height: 600,
+    label:
+      "A recording of the /model list narrowing to gemma models as the name is typed, with each price",
+    play: "Play",
+    pause: "Pause",
+  } satisfies Recording,
   window: {
     title: windowTitle,
     label: "The /model command listing models with their prices",
@@ -411,6 +434,17 @@ const busy = (label: string, right: string): TermLine => ({
 export const context = {
   heading: "Your project as context",
   text: "Seek detects your stack from `go.mod`, `package.json`, `Cargo.toml` and other manifests, and searches with it. Type `@[` to attach a local file.",
+  recording: {
+    mp4: "/media/attach.mp4",
+    webm: "/media/attach.webm",
+    poster: "/media/attach.png",
+    width: 1312,
+    height: 600,
+    label:
+      "A recording of Seek suggesting files after @[ and completing one, with the detected stack go/chi",
+    play: "Play",
+    pause: "Pause",
+  } satisfies Recording,
   window: {
     title: windowTitle,
     label:

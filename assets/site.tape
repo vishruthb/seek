@@ -26,7 +26,13 @@ Sleep 400ms
 Enter
 # Fixed waits: VHS cannot read the screen once the answer scrolls. Check the
 # recording and raise these if the model was slow.
-Sleep 16s
+# The model thinks for 20 to 30 seconds. The middle of each wait happens
+# off camera, so the recording shows the thinking start and the answer land.
+Sleep 7s
+Hide
+Sleep 22s
+Show
+Sleep 5s
 Screenshot poster.png
 
 # A free model can refuse a second request that follows too soon, so the
@@ -39,7 +45,11 @@ Show
 Type "make that shorter"
 Sleep 400ms
 Enter
-Sleep 13s
+Sleep 6s
+Hide
+Sleep 24s
+Show
+Sleep 4s
 
 # The full-screen reader.
 Ctrl+O

@@ -8,12 +8,12 @@
 #
 # On a busy machine VHS captures fewer frames than it should, and the result
 # plays too fast. Compare the gif's length with the visible time in this
-# tape (about 37s); if it is shorter, put setpts=<ratio>*PTS first in the
+# tape (about 32s); if it is shorter, put setpts=<ratio>*PTS first in the
 # filter below. site.tape's video needs the same.
 #
 # Then shrink the gif and scale the screenshot into assets/:
 #
-#   ffmpeg -i seek_demo.gif -vf "fps=12,scale=1200:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" assets/seek_demo.gif
+#   ffmpeg -i seek_demo.gif -vf "fps=20,scale=1200:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" assets/seek_demo.gif
 #   ffmpeg -i reader.png -vf "scale=1200:-1" assets/reader.png
 
 Output seek_demo.gif
@@ -35,7 +35,13 @@ Sleep 400ms
 Enter
 # Fixed waits: VHS cannot read the screen once the answer scrolls. Check the
 # recording and raise these if the model was slow.
-Sleep 16s
+# The model thinks for 20 to 30 seconds. The middle of each wait happens
+# off camera, so the recording shows the thinking start and the answer land.
+Sleep 7s
+Hide
+Sleep 22s
+Show
+Sleep 6s
 
 # A free model can refuse a second request that follows too soon, so the
 # wait for its limit to reset happens off camera.
@@ -47,7 +53,11 @@ Show
 Type "make that shorter"
 Sleep 400ms
 Enter
-Sleep 13s
+Sleep 6s
+Hide
+Sleep 24s
+Show
+Sleep 4s
 
 # The full-screen reader.
 Ctrl+O

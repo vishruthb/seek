@@ -49,4 +49,7 @@ type PipedInput struct {
 	ErrorContext string
 	FullOutput   string
 	UserQuery    string
+	// ErrorFound is true when the output held a recognized error, so
+	// SearchQuery names that error rather than summing up the output.
+	ErrorFound bool
 }

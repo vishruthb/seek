@@ -48,8 +48,32 @@ func TestPreparePipedInputWithExplicitQueryPreservesQuestion(t *testing.T) {
 	if !strings.Contains(input.SearchQuery, "JavaScript TypeError") {
 		t.Fatalf("expected extracted error query to still be available, got %q", input.SearchQuery)
 	}
-	if got := pipedEffectiveSearchQuery(input); got != "why is this failing" {
-		t.Fatalf("expected explicit query to drive search, got %q", got)
+	// A recognized error is searched for; the question still reaches the
+	// model, but searched alone it finds pages about its own words.
+	if got := pipedEffectiveSearchQuery(input); got != input.SearchQuery {
+		t.Fatalf("expected the error to drive search, got %q", got)
+	}
+}
+
+func TestPipedQuestionSearchesTheErrorNotTheQuestion(t *testing.T) {
+	raw := "goroutine 1 [running]:\npanic: runtime error: index out of range [3] with length 3\n\nmain.main()\n\t/tmp/cli/main.go:12 +0x1d\nexit status 2\n"
+	input := preparePipedInput(raw, "two sentences")
+	got := pipedEffectiveSearchQuery(input)
+	if !input.ErrorFound || !strings.Contains(got, "index out of range") || strings.Contains(got, "two sentences") {
+		t.Fatalf("expected the panic to be searched, got %q (error found: %v)", got, input.ErrorFound)
+	}
+	if pipedDisplayQuery(input) != "two sentences" {
+		t.Fatalf("the question should still be what the turn shows, got %q", pipedDisplayQuery(input))
+	}
+}
+
+func TestPipedQuestionSearchedWhenOutputHasNoError(t *testing.T) {
+	input := preparePipedInput("NAME     READY   STATUS    RESTARTS\napi-1    1/1     Running   0\n", "what does READY mean here")
+	if input.ErrorFound {
+		t.Fatalf("plain output should not count as an error")
+	}
+	if got := pipedEffectiveSearchQuery(input); got != "what does READY mean here" {
+		t.Fatalf("with no error, the question should be searched, got %q", got)
 	}
 }
 

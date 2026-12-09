@@ -37,14 +37,21 @@ type extractedErrorMatch struct {
 // 2. The relevant error context to include prominently in the LLM prompt
 // 3. The full output, sanitized and truncated to 16KB for LLM context
 func ExtractError(raw string) (searchQuery string, errorContext string, fullOutput string) {
+	searchQuery, errorContext, fullOutput, _ = extractError(raw)
+	return searchQuery, errorContext, fullOutput
+}
+
+// extractError is ExtractError that also reports whether a recognized
+// error was found, as opposed to a summary of output with no error in it.
+func extractError(raw string) (searchQuery string, errorContext string, fullOutput string, found bool) {
 	fullOutput = truncateMiddleBytes(sanitizePipeText(raw), pipeInputByteLimit)
 	if strings.TrimSpace(fullOutput) == "" {
-		return "", "", ""
+		return "", "", "", false
 	}
 
 	lines := splitOutputLines(fullOutput)
 	if len(lines) == 0 {
-		return "", "", fullOutput
+		return "", "", fullOutput, false
 	}
 
 	if match, ok := findErrorMatch(lines); ok {
@@ -55,13 +62,13 @@ func ExtractError(raw string) (searchQuery string, errorContext string, fullOutp
 		}
 		errorContext = truncateEndBytes(strings.TrimSpace(errorContext), errorContextByteLimit)
 		searchQuery = buildErrorSearchQuery(match.queryLine, match.language)
-		return searchQuery, errorContext, fullOutput
+		return searchQuery, errorContext, fullOutput, true
 	}
 
 	contextLines := firstNonEmptyWindow(lines, 20)
 	errorContext = truncateEndBytes(strings.TrimSpace(joinLines(contextLines)), errorContextByteLimit)
 	searchQuery = buildGenericSearchQuery(contextLines)
-	return searchQuery, errorContext, fullOutput
+	return searchQuery, errorContext, fullOutput, false
 }
 
 func sanitizePipeText(raw string) string {
@@ -359,7 +366,16 @@ func pipedDisplayQuery(input PipedInput) string {
 	return "explain piped command output"
 }
 
+// pipedEffectiveSearchQuery is what to search for piped output. A
+// recognized error is searched for even when a question came with it: the
+// question often only shapes the answer ("two sentences", "explain simply")
+// and, searched alone, finds pages about the question's words instead of
+// the error. The question still goes to the model. With no error in the
+// output, the question says what to look up, so it is searched.
 func pipedEffectiveSearchQuery(input PipedInput) string {
+	if query := strings.TrimSpace(input.SearchQuery); input.ErrorFound && query != "" {
+		return query
+	}
 	if query := strings.TrimSpace(input.UserQuery); query != "" {
 		return query
 	}
@@ -383,12 +399,13 @@ func pipedInputLineCount(input PipedInput) int {
 }
 
 func preparePipedInput(raw, userQuery string) PipedInput {
-	searchQuery, errorContext, fullOutput := ExtractError(raw)
+	searchQuery, errorContext, fullOutput, found := extractError(raw)
 	return PipedInput{
 		SearchQuery:  strings.TrimSpace(searchQuery),
 		ErrorContext: strings.TrimSpace(errorContext),
 		FullOutput:   strings.TrimSpace(fullOutput),
 		UserQuery:    strings.TrimSpace(userQuery),
+		ErrorFound:   found,
 	}
 }
 
